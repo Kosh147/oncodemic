@@ -1,0 +1,61 @@
+# Oncodemic
+
+A browser strategy game about cancer research from 1950 onward, a reverse Plague Inc. No build step and no dependencies.
+
+- **Play:** open `index.html`, or run `python3 -m http.server` and visit the page. The game autosaves in the browser, and in the cloud if you set up Firebase.
+- **Balance check:** `node tools/simulate.js 3` prints modelled historical survival, then plays the game with bots.
+- **Map:** `node tools/build-map.js <countries-110m.json from the npm package world-atlas>` rebuilds `js/map-data.js`.
+
+| File | Contents |
+| --- | --- |
+| `js/data-world.js` | Regions, cities, real centres, 18 cancers |
+| `js/data-tech.js` | Research tree with real dates, INN drug names and approval years |
+| `js/data-people.js` | Historical scientists (until 2025), name parts for fictional ones |
+| `js/data-events.js` | Dated events, grant funders, map bonuses |
+| `js/engine.js` | Simulation without DOM, one step is one month |
+| `js/map.js`, `js/ui.js` | Canvas map and interface |
+| `js/data-more.js` | Cancer facts, how each treatment works, city notes, decades, extra events |
+| `js/data-future.js` | Technologies after today, each with a real example, its stage and a source link |
+| `js/data-scifi.js` | Late-game crises borrowed from science fiction, drawn at random |
+| `js/audio.js`, `js/data-music.js`, `audio/` | Music player, sound effects, track list with licences |
+| `js/cloud.js`, `js/firebase-config.js`, `firestore.rules` | Optional cloud saves |
+| `js/data-history.js` | Historical facts with place, picture and Wikipedia source; `python3 tools/check-facts.py [id]` prints the matching sentences of each article |
+| `js/art.js` | Drawn pictures: body map, treatment diagrams, fictional portraits |
+| `js/icons.js` | Tabler Icons (MIT), built by `tools/build-icons.js` |
+| `img/`, `js/data-images.js` | Pictures with author, licence and source link |
+
+## Put it on GitHub Pages
+1. Create a repository on GitHub and push this folder to it, with `index.html` at the top level.
+2. In the repository open Settings → Pages. Choose "Deploy from a branch", branch `main`, folder `/ (root)`.
+3. After a minute the game is at `https://<user>.github.io/<repository>/`. All paths are relative, so no other change is needed.
+
+## Cloud saves with Firebase
+1. In the [Firebase console](https://console.firebase.google.com) create a project and add a web app to it.
+2. Authentication → Sign-in method: enable Google.
+3. Authentication → Settings → Authorised domains: add `<user>.github.io`.
+4. Firestore Database: create a database in production mode. In the Rules tab paste `firestore.rules` and publish.
+5. Copy the web app configuration into `js/firebase-config.js`. It is not a secret; the rules let each player reach only their own save.
+
+The menu then shows "Sign in to save online". Without a configuration the game saves in the browser only.
+
+## Music
+`python3 tools/fetch-music.py` downloads the tracks from Wikimedia Commons, shortens them to 150 seconds and evens the volume (needs ffmpeg). Run it again if the server asked to wait. All tracks are by Kevin MacLeod under CC BY; the credit in the game must stay. They are modern recordings in the style of each era.
+
+## Money
+Projects, trials, staff and loans cost money every month. Below zero, work slows to 60%, then 30%, then stops; a scientist leaves every three months and the centre closes after twelve. Loan rates and market crashes only follow the broad pattern of history.
+
+## Pictures
+`tools/image-sources.txt` maps every game entry to a Wikipedia article or a Commons file.
+`python3 tools/fetch-images.py` downloads what is missing, accepts only free licences from Wikimedia Commons, and records the credits shown in the game. Naming a key downloads it again.
+Then `python3 tools/build-earth.py` rebuilds the satellite map. Some scientists have no free portrait and show initials.
+CC BY-SA pictures must keep their credit, and changed versions must keep the same licence.
+
+## How history is modelled
+Every milestone has a historical year. The world reaches it near that date unless the player is first, and an early discovery pulls later ones forward.
+Each treatment has a relative efficacy per cancer. The engine rescales these so that a run without the player ends near real 5-year survival for 2025.
+"Lives saved" is the difference between the player's world and that historical run.
+
+## What is approximate
+Survival, incidence, access and funding are rounded estimates. The data were written from general knowledge, not checked entry by entry against sources: verify before using the game for teaching.
+Many secondary indication years are approximate. In the game each milestone is assigned to one of the playable centres; the true origin is in the milestone text.
+Everything after 2026 is projection or fiction.

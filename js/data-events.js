@@ -1,0 +1,73 @@
+// Dated events. Effects: f = months of current income (min. a small sum) · rep · data = share of your records · rel = all centres
+// tech = {id: share of the project completed} · mod = [key, factor, months] with key income | enrol | research | cost | trial
+{
+const G = globalThis.G = globalThis.G || {};
+G.events = [
+  [1950, 9, 'Smoking and carcinoma of the lung', 'Doll and Hill report in the British Medical Journal that patients with lung cancer are far more likely to be smokers. The tobacco industry disputes it.',
+    [['Speak out against tobacco', { rep: 4, f: -3, tech: { smoke: .3 } }], ['Wait for more evidence', { f: 2 }]]],
+  [1953, 7, 'The NIH Clinical Center opens', 'A research hospital with more than 500 beds opens in Bethesda. Every patient is part of a study.',
+    [['Send two fellows to learn', { f: -2, mod: ['research', 1.12, 24] }], ['Recruit volunteers at home', { mod: ['enrol', 1.15, 24] }]]],
+  [1955, 4, 'Congress funds a national drug screen', 'Anyone may send compounds to be tested in mice with leukaemia.',
+    [['Send our whole compound library', { data: .05, tech: { screen: .4 } }], ['Keep our compounds secret', { mod: ['income', 1.08, 24], rel: -4 }]]],
+  [1957, 10, 'Sputnik in orbit', 'Governments suddenly want to win at science. Research budgets rise in both blocs.',
+    [['Expand basic science', { mod: ['research', 1.2, 30] }], ['Bank the money', { f: 6 }]]],
+  [1962, 6, 'The thalidomide disaster', 'A sedative has harmed thousands of babies. New laws will require proof of safety and efficacy before a drug can be sold.',
+    [['Adopt the strictest trial standards now', { rep: 6, mod: ['cost', 1.12, 36], tech: { ethics: .4 } }], ['Do only what the law requires', { rep: -2 }]]],
+  [1964, 1, 'The Surgeon General’s report', 'The United States government states that smoking causes lung cancer.',
+    [['Open a stop-smoking clinic', { f: -3, rep: 3, tech: { smoke: .4 } }], ['Focus on treatment', { mod: ['enrol', 1.08, 24] }]]],
+  [1971, 12, 'The War on Cancer', 'President Nixon signs the National Cancer Act. Some expect a cure by the bicentennial in 1976. Researchers know better.',
+    [['Promise a cure within five years', { f: 14, rep: -7 }], ['Promise steady science', { f: 7, rep: 3 }]]],
+  [1973, 11, 'Oil crisis', 'Energy prices jump and donors hold back.',
+    [['Cut running costs', { mod: ['research', .88, 18] }], ['Keep every programme open', { mod: ['income', .8, 18], rep: 2 }]]],
+  [1974, 7, 'New protection for research subjects', 'After the Tuskegee study is exposed, the United States requires independent review boards.',
+    [['Invite patients onto our board', { rep: 5, mod: ['enrol', 1.12, 36] }], ['Hire more lawyers', { f: -2 }]]],
+  [1980, 12, 'Universities may own their inventions', 'The Bayh–Dole Act lets institutions patent publicly funded discoveries.',
+    [['Open a licensing office', { mod: ['income', 1.15, 60], rel: -5 }], ['Keep discoveries open', { rel: 10, rep: 3 }]]],
+  [1986, 4, 'Explosion at Chernobyl', 'Fallout crosses Europe. Thyroid cancer in children will rise within years.',
+    [['Fund a long-term registry', { f: -4, rep: 5, data: .08, relc: { blok: 20 } }], ['Send dosimetry advice', { rep: 1 }]]],
+  [1989, 11, 'The Berlin Wall falls', 'Scientists from both sides can meet, share protocols and move freely.',
+    [['Offer posts to Eastern researchers', { f: -3, mod: ['research', 1.15, 48], relc: { blok: 10 } }], ['Start joint trials in the East', { relc: { blok: 25 }, mod: ['enrol', 1.15, 36] }]]],
+  [1991, 6, 'Paclitaxel and the yew trees', 'One patient needs the bark of several Pacific yews, and removing the bark kills the tree.',
+    [['Fund semi-synthesis from needles', { f: -4, rep: 3, tech: { taxol: .5 } }], ['Buy bark while it lasts', { f: -2, rep: -3, mod: ['enrol', 1.12, 18] }]]],
+  [1994, 9, 'Who owns BRCA1?', 'A company files for patents on a human gene.',
+    [['Publish our sequences for all', { rep: 5, rel: 6, tech: { brca: .3 } }], ['License the test', { f: 5, rep: -3 }]]],
+  [1999, 9, 'A death in a gene therapy trial', 'A young volunteer dies in the United States. Trials stop while safety rules are rewritten.',
+    [['Pause and review our own trials', { rep: 4, mod: ['enrol', .75, 12] }], ['Continue under the current rules', { rep: -4 }]]],
+  [2003, 4, 'The genome is finished', 'Thirteen years of work, released free to everyone.',
+    [['Build a sequencing core', { f: -5, tech: { ngs: .35, tcga: .15 } }], ['Train clinicians in genetics', { mod: ['trial', 1.08, 48] }]]],
+  [2008, 9, 'Global financial crisis', 'Endowments shrink and governments cut their budgets.',
+    [['Protect the laboratories', { mod: ['income', .75, 24] }], ['Freeze recruitment', { mod: ['research', .82, 24] }]]],
+  [2013, 6, 'Genes cannot be patented', 'The US Supreme Court rules that naturally occurring DNA is not an invention. Test prices fall.',
+    [['Offer free testing to families', { f: -4, rep: 5, data: .1 }], ['Expand paid testing', { f: 5 }]]],
+  [2016, 1, 'The Cancer Moonshot', 'The United States asks for ten years of progress in five.',
+    [['Lead an immunotherapy network', { f: 4, tech: { neoag: .15, tme: .2 } }], ['Lead a data-sharing project', { f: 4, data: .12, rel: 6 }]]],
+  [2020, 3, 'COVID-19 pandemic', 'Hospitals fill up, screening stops and trials cannot recruit. Meanwhile mRNA vaccines are ready in under a year.',
+    [['Turn our laboratories to mRNA', { mod: ['enrol', .5, 18], tech: { mrna: .5 }, rep: 5 }], ['Keep cancer care running', { mod: ['enrol', .75, 18], f: -5, rep: 3 }]]],
+  [2023, 5, 'Shortage of cisplatin and carboplatin', 'A factory closes and generic drugs that cost a few dollars run out in hundreds of hospitals.',
+    [['Set up a non-profit supplier', { f: -5, rep: 6 }], ['Ration by medical need', { mod: ['enrol', .85, 10] }]]],
+  [2027, 3, 'A new generation takes over', 'The founders of modern oncology are retiring. From here the future is fiction, and so are the people you will meet.',
+    [['Create a fellowship for young leaders', { f: -4, mod: ['research', 1.15, 60] }], ['Honour the past with an archive', { rep: 4, data: .05 }]]],
+  [2030, 5, 'An algorithm proposes a trial', 'A design system suggests a combination that no expert on your board can explain.',
+    [['Run it with an independent safety board', { mod: ['trial', 1.1, 48], rep: 2 }], ['Ask for an explanation first', { rep: 3, tech: { genai: .2, evomap: .1 } }]]],
+  [2035, 2, 'Treaty on health data', 'Seventy countries negotiate how patient records may cross borders.',
+    [['Support patient-owned data', { rep: 6, data: .1 }], ['Lobby for open flows', { data: .3, rep: -5 }]]],
+  [2039, 10, 'Cell therapies cost too much', 'Health systems in middle-income countries cannot pay for the new treatments.',
+    [['Give away our manufacturing methods', { rep: 8, rel: 8, f: -6 }], ['Offer lower prices by region', { f: 3, rep: 1 }]]],
+  [2044, 6, 'Heat and floods close hospitals', 'Climate shocks interrupt trials on three continents.',
+    [['Build mobile units', { f: -6, rep: 5, mod: ['enrol', 1.1, 48] }], ['Move trials online', { mod: ['enrol', .85, 18], data: .05 }]]],
+  [2050, 1, 'A hundred years of work', 'Your centre is a century old. The board asks what the next years should be about.',
+    [['One goal: the universal therapy', { tech: { loop: .15, etrap: .15 } }], ['Care for everyone, everywhere', { rep: 8, mod: ['enrol', 1.2, 60] }]]],
+].map((e, i) => ({ id: 'e' + i, y: e[0], m: e[1], n: e[2], d: e[3], ch: e[4] }));
+
+// Grant calls: [from, to, funder, size factor]
+G.funders = [
+  [1950, 2024, 'American Cancer Society', .8], [1950, 2060, 'National Institutes of Health', 1.3], [1951, 1990, 'Damon Runyon Memorial Fund', .6], [1950, 2060, 'Union for International Cancer Control', .6],
+  [1962, 2060, 'European Organisation for Research and Treatment of Cancer', .8], [1965, 2060, 'International Agency for Research on Cancer', .7], [1960, 2060, 'Wellcome Trust', 1], [1984, 2027, 'European Union framework programme', 1.4],
+  [2002, 2060, 'Cancer Research UK', 1], [2020, 2060, 'Cancer Grand Challenges', 1.6], [2022, 2060, 'ARPA-H', 1.5], [2030, 2090, 'Global Oncology Fund (fictional)', 1.8], [2040, 2090, 'Pacific Science Compact (fictional)', 1.6],
+];
+G.bubbles = {
+  fund: ['A family leaves a bequest', 'A charity walk ends at your door', 'A company matches staff donations', 'A former patient sends a cheque', 'A radio appeal succeeds'],
+  data: ['A remarkable case report', 'A hospital sends its tissue archive', 'A long-term survivor returns for study', 'A registry shares its files', 'A clinic refers a rare tumour'],
+  idea: ['A surprising result in the cold room', 'A visiting lecturer sparks an idea', 'A student questions an old assumption', 'A failed experiment turns out to be useful'],
+};
+}
