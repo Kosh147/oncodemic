@@ -1,5 +1,5 @@
 // Balance check: node tools/simulate.js [runs]. Prints the historical survival curve, then bot results.
-for (const f of ['data-world', 'data-tech', 'data-people', 'data-events', 'data-more', 'data-future', 'data-scifi', 'engine']) require('../js/' + f + '.js');
+for (const f of ['data-world', 'data-tech', 'data-people', 'data-events', 'data-more', 'data-future', 'data-scifi', 'data-patients', 'engine']) require('../js/' + f + '.js');
 const G = globalThis.G, T = G.tech, runs = +process.argv[2] || 6, A = G.act;
 console.log('Historical model, 5-year survival %   (k = scaling)');
 for (const c in G.cancers) console.log(G.cancers[c].s.padEnd(13), [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2025, 2045, 2070].map(y => String(Math.round(G.history((y - 1950) * 12).surv[c] * 100)).padStart(4)).join(''), ' k', G.kc[c].toFixed(2));

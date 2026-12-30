@@ -47,26 +47,54 @@ const survival = (t, disc, appr) => {
 };
 const prevent = (t, disc) => CK.map((c, i) => { let f = 1; for (const [id, e] of INC[i]) { const d = disc(id); if (d != null && d <= t) f *= 1 - e * Math.min(1, (t - d) / IRAMP); } return f; });
 const access = (r, y) => lin([[1950, R[r].acc[0]], [2025, R[r].acc[1]], [2060, Math.min(.97, R[r].acc[1] + .2)]], y);
-const incid = (r, y) => lin([[1950, R[r].inc[0]], [2025, R[r].inc[1]], [2060, R[r].inc[2]]], y);
+// Countries: all cancer cases a year in thousands, diagnosed or not, with income and share of people in towns
+const NAT = G.patients.nations.map(([n, r, inc, gdp, urb], i) => ({ i, n, r, inc, gdp, urb }));
+const at4 = (v, y, last = 2024) => lin([[1950, v[0]], [1985, v[1]], [last, v[2]], [2060, v[3]]], y);
+const incidMemo = {}, incid = (r, y) => incidMemo[r + y] ??= NAT.reduce((a, n) => n.r === r ? a + at4(n.inc, y) : a, 0);
+// Who gets a diagnosis. Two things decide: does the patient reach a hospital that can find cancer (income, later new tools), and does that hospital find it (technology).
+// The same formula is in tools/build-patients.py. Poorer countries adopt a new technology later.
+const DXT = Object.entries(G.dxTech);
+const diagnosis = (t, disc, boost) => {
+  const y = yr(t), centre = Math.exp(Math.log(5000) + Math.log(3) * Math.min(1, (y - 1950) / 70)), tech = DXT.map(([id, [a, b]]) => [a, b, disc(id)]).filter(x => x[2] != null && x[2] <= t), sum = {}, reg = {}, nat = [];
+  for (const n of NAT) {
+    const L = 1 / (1 + Math.exp(-Math.log(at4(n.gdp, y, 2022) / centre) / .42)), ramp = 12 * (8 + 14 * (1 - L)); let m = .28, h = 1;
+    for (const [a, b, d] of tech) { const u = Math.min(1, (t - d) / ramp); m *= 1 - a * u; h *= 1 - b * u; }
+    let v = (1 - (.92 - .905 * L) * h) * (1 - m); if (boost) v = 1 - (1 - v) * (1 - boost(n.r));
+    const us = lin([[1950, n.urb[0]], [1985, n.urb[1]], [2020, n.urb[2]]], y), gap = .9 * (1 - v), town = Math.min(.99, v * (1 + gap * (1 - us))); // towns are better served, most of all where care is scarce
+    nat[n.i] = [v, town, us > .98 ? v : Math.max(0, (v - us * town) / (1 - us))]; const w = at4(n.inc, y), s = sum[n.r] ??= [0, 0]; s[0] += w * v; s[1] += w;
+  }
+  for (const r in sum) reg[r] = sum[r][0] / sum[r][1];
+  return { reg, nat };
+};
+const dxHist = new Map(), dxNow = new WeakMap(), historyDx = t => { if (!dxHist.has(t)) dxHist.set(t, diagnosis(t, id => histT[id])); return dxHist.get(t); };
 const invest = (r, y) => lin([[1950, R[r].inv[0]], [1985, R[r].inv[1]], [2025, R[r].inv[2]], [2060, R[r].inv[3]]], y);
 G.access = access; G.incid = incid; G.invest = invest;
 const casesOf = (r, c, y) => incid(r, y) * C[c].share * (C[c].reg[r] ?? 1);
-G.cases = casesOf;
 // Worldwide deaths per month (thousands), global survival and regional survival
-const world = (t, surv, prev, bonus) => {
-  const y = yr(t); let dead = 0, cases = 0, alive = 0; const reg = {}, can = {}; CK.forEach(c => can[c] = [0, 0]);
+const world = (t, surv, prev, bonus, found) => {
+  const y = yr(t); let dead = 0, cases = 0, alive = 0; const reg = {}, can = {}, cut = {}; CK.forEach(c => can[c] = [0, 0]);
   for (const r of RK) {
-    const a0 = access(r, y), a = a0 + (1 - a0) * (bonus ? bonus(r) : 0); let n = 0, s = 0;
+    const a0 = access(r, y), a = Math.min(.985, (a0 + (1 - a0) * (bonus ? bonus(r) : 0)) * (found ? found(r) : 1)); let n = 0, s = 0, n0 = 0;
     CK.forEach((c, i) => {
       const k = casesOf(r, c, y) / 12 * (1 - (1 - prev[i]) * a), v = C[c].base * (.55 + .45 * a) + (surv[c] - C[c].base) * a;
-      n += k; s += k * v; can[c][0] += k; can[c][1] += k * v;
+      n0 += casesOf(r, c, y) / 12; n += k; s += k * v; can[c][0] += k; can[c][1] += k * v;
       dead += k * (1 - v);
     });
-    reg[r] = s / n; cases += n; alive += s;
+    reg[r] = s / n; cut[r] = n / n0; cases += n; alive += s;
   }
   for (const c of CK) can[c] = can[c][1] / can[c][0];
-  return { dead, glob: alive / cases, reg, can };
+  return { dead, glob: alive / cases, reg, can, cut };
 };
+G.nations = NAT;
+const extra = (S, r) => 1 - (1 - .5 * G.reach(S, r)) * Math.pow(.92, (S.prog?.[r]?.n || 0) - (S.prog?.[r]?.until > S.t ? 1 : 0)); // patients found thanks to your centres and programmes
+G.dx = S => { if (!S) return historyDx(0); if (!dxNow.has(S)) dxNow.set(S, diagnosis(S.t, id => S.disc[id]?.t, r => extra(S, r))); return dxNow.get(S); };
+G.dxShare = (S, r) => G.dx(S).reg[r];
+// The real case numbers already include the prevention of the past, so only the difference from history counts.
+const cutMemo = new Map(), pastCut = t => { t = Math.min(t, mo(2024)); if (!cutMemo.has(t)) cutMemo.set(t, G.history(t).cut); return cutMemo.get(t); };
+G.allCases = (S, r, y) => incid(r, y) * (S?.now.cut ? S.now.cut[r] / pastCut(S.t)[r] : 1);
+G.diagnosed = (S, r, y) => G.allCases(S, r, y) * G.dxShare(S, r);
+G.hidden = (S, r, y) => G.allCases(S, r, y) * (1 - G.dxShare(S, r));
+G.cases = (r, c, y, S) => casesOf(r, c, y) * G.dxShare(S, r);
 G.history = t => { const d = id => histT[id], s = survival(t, d, k => histI[k]); return { surv: s, ...world(t, s, prevent(t, d)) }; };
 
 /* ---------- random numbers, stored in the state ---------- */
@@ -109,7 +137,7 @@ G.reach = (S, r) => {
 const rivalsIn = (r, y) => KK.filter(k => K[k].r === r && K[k].from <= y).length;
 G.siteInfo = (id, y = 1950) => { // used on the founding screen
   const c = G.city(id), n = rivalsIn(c.r, y), near = KK.map(k => [Math.hypot((K[k].lat - c.lat), (K[k].lon - c.lon) * Math.cos(c.lat / 57.3)), k]).sort((a, b) => a[0] - b[0])[0];
-  return { cases: incid(c.r, y), invest: invest(c.r, y) * (.55 + c.wealth * .12) / (1 + .06 * n), talent: c.talent, rivals: n, near: near[1], km: Math.round(near[0] * 111) };
+  return { cases: incid(c.r, y) * historyDx(0).reg[c.r], invest: invest(c.r, y) * (.55 + c.wealth * .12) / (1 + .06 * n), talent: c.talent, rivals: n, near: near[1], km: Math.round(near[0] * 111) };
 };
 G.income = S => {
   const y = yr(S.t), h = G.city(S.hq); let b = 1.5;
@@ -139,6 +167,7 @@ G.upkeep = S => {
     'Scientists': S.people.reduce((a, id) => a + G.salary(S, G.person(S, id)), 0),
     'Satellite centres': S.sats.length * .05 * e,
     'Partnerships': KK.reduce((a, k) => a + (S.pact[k] === 'joint' ? .035 : S.pact[k] ? .015 : 0), 0) * e,
+    'Diagnosis programmes': Object.values(S.prog || {}).reduce((a, p) => a + p.n, 0) * .012 * e,
     'Clinical trials': S.last.trial || 0,
     'Research projects': S.proj.reduce((a, p) => a + G.projCost(S, p.id), 0) * (S.funds < 0 ? G.work(S) : 1),
     'Loan payments': G.loanPay(S),
@@ -167,7 +196,7 @@ G.status = (S, id) => has(S, id) ? 'known' : !T[id].pre.every(p => has(S, p)) ? 
 G.wardCap = S => 10 * Math.pow(1.29, S.dept.ward - 1) * gmod(S, 'enrol') * mod(S, 'enrol') * G.work(S) * (1 + .06 * S.sats.length);
 G.pool = (S, c) => { // patients per month who could join a trial
   const y = yr(S.t); let n = 0;
-  for (const r of RK) n += casesOf(r, c, y) * 1000 / 12 * G.reach(S, r) * (S.camp[r] > S.t ? 1.5 : 1);
+  for (const r of RK) n += casesOf(r, c, y) * G.dxShare(S, r) * 1000 / 12 * G.reach(S, r) * (S.camp[r] > S.t ? 1.5 : 1);
   const rare = clamp(.03 / Math.sqrt(C[c].share), .08, .6); // rare cancers concentrate in specialist centres
   return n * rare * .5 * (S.focus.includes(c) ? 1.8 : 1) * S.comp.reduce((a, x) => x.c === c && x.until > S.t ? a * .55 : a, 1);
 };
@@ -244,6 +273,8 @@ A.pact = (S, k, type) => {
   S.pact[k] = type; S.rel[k] = Math.min(100, S.rel[k] + 5); for (const id in S.abs) if (T[id].by === k) S.abs[id] = Math.min(S.abs[id], S.t + 2);
   note(S, 'pact', type === 'joint' ? `Joint programme with ${K[k].s}.` : `Knowledge exchange with ${K[k].s}.`);
 };
+G.progCost = (S, r) => 1.6 * Math.pow(era(yr(S.t)), .9) * (1 + .35 * (S.prog?.[r]?.n || 0));
+A.programme = (S, r) => { const p = S.prog?.[r]; if (p?.n >= 8) return 'This region has eight programmes, the maximum.'; if (p?.until > S.t) return 'The last programme is still being set up.'; const e = pay(S, G.progCost(S, r)); if (e) return e; (S.prog ??= {})[r] = { n: (p?.n || 0) + 1, until: S.t + 18 }; praise(S, 1.5); measure(S); note(S, 'me', `Early-diagnosis programme starts in ${R[r].n}.`); return { ok: 'More patients will be found in time' }; };
 G.campCost = S => 1.2 * Math.pow(era(yr(S.t)), .9);
 A.compete = (S, k) => {
   if (S.pact[k]) return 'End your agreement with them first.'; if (S.camp[K[k].r] > S.t) return 'A campaign is already running in this region.';
@@ -324,8 +355,9 @@ const approve = (S, key, by) => {
 G.uniPhase = ['Phase I: dose and safety', 'Phase II: basket of tumour types', 'Phase III: worldwide, against best care'];
 const measure = S => {
   const disc = id => S.disc[id]?.t, surv = survival(S.t, disc, k => S.appr[k]?.t), prev = prevent(S.t, disc);
-  const w = world(S.t, surv, prev, r => G.reach(S, r) * .45), h = G.history(S.t);
-  S.now = { surv, reg: w.reg, glob: w.glob, can: w.can, hglob: h.glob, dead: w.dead, hdead: h.dead };
+  dxNow.delete(S); const dn = G.dx(S).reg, dh = historyDx(S.t).reg; // finding more patients than history did means treating more of them
+  const w = world(S.t, surv, prev, r => G.reach(S, r) * .45, r => clamp(Math.pow(dn[r] / dh[r], .7), .7, 1.8)), h = G.history(S.t);
+  S.now = { surv, reg: w.reg, glob: w.glob, can: w.can, cut: w.cut, hglob: h.glob, dead: w.dead, hdead: h.dead };
   return w;
 };
 const eventFor = S => {

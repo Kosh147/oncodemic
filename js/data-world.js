@@ -3,20 +3,25 @@
 {
 const G = globalThis.G = globalThis.G || {};
 
-// inc: new cases per year in thousands at 1950 / 2025 / 2060 · acc: share of patients reached by modern care 1950 / 2025
+// Cancer cases come from js/data-patients.js, country by country
 // inv: relative research investment 1950 / 1985 / 2025 / 2060
 G.regions = {
-  na: { n: 'North America', inc: [550, 2700, 3800], acc: [.9, .95], inv: [10, 14, 16, 16] },
-  la: { n: 'Latin America', inc: [180, 1550, 3000], acc: [.3, .6], inv: [1.4, 2, 3, 5] },
-  we: { n: 'Western Europe', inc: [950, 3200, 3900], acc: [.85, .95], inv: [6, 10, 12, 13] },
-  ee: { n: 'Eastern Europe and Central Asia', inc: [500, 1300, 1400], acc: [.6, .72], inv: [4, 5, 3.5, 5] },
-  me: { n: 'Middle East and North Africa', inc: [90, 750, 2200], acc: [.25, .6], inv: [.6, 1.6, 4, 7] },
-  af: { n: 'Sub-Saharan Africa', inc: [160, 850, 3000], acc: [.05, .2], inv: [.3, .4, .9, 3] },
-  sa: { n: 'South Asia', inc: [380, 1900, 4300], acc: [.12, .38], inv: [.8, 1.2, 4, 9] },
-  ea: { n: 'East Asia', inc: [900, 5800, 8500], acc: [.2, .8], inv: [1.6, 6, 14, 17] },
-  se: { n: 'Southeast Asia', inc: [160, 1150, 2700], acc: [.12, .45], inv: [.5, 1, 3.5, 6] },
-  oc: { n: 'Oceania', inc: [35, 270, 450], acc: [.85, .95], inv: [1.6, 2.4, 3.2, 3.6] },
+  na: { n: 'North America', acc: [.9, .95], inv: [10, 14, 16, 16] },
+  la: { n: 'Latin America', acc: [.3, .6], inv: [1.4, 2, 3, 5] },
+  we: { n: 'Western Europe', acc: [.85, .95], inv: [6, 10, 12, 13] },
+  ee: { n: 'Eastern Europe and Central Asia', acc: [.6, .72], inv: [4, 5, 3.5, 5] },
+  me: { n: 'Middle East and North Africa', acc: [.25, .6], inv: [.6, 1.6, 4, 7] },
+  af: { n: 'Sub-Saharan Africa', acc: [.05, .2], inv: [.3, .4, .9, 3] },
+  sa: { n: 'South Asia', acc: [.12, .38], inv: [.8, 1.2, 4, 9] },
+  ea: { n: 'East Asia', acc: [.2, .8], inv: [1.6, 6, 14, 17] },
+  se: { n: 'Southeast Asia', acc: [.12, .45], inv: [.5, 1, 3.5, 6] },
+  oc: { n: 'Oceania', acc: [.85, .95], inv: [1.6, 2.4, 3.2, 3.6] },
 };
+
+// How technologies find missed cancers: [share of overlooked tumours that good hospitals now find, share of unreached patients who now reach a diagnosis].
+// Weights are game estimates, tuned so that the result fits studies for 2020 (diagnosed: 94% in rich, 71% and 49% in middle-income, 45% in poor countries).
+G.dxTech = { pap: [.1, .1], endo: [.2, .05], marker: [.1, .05], mammo: [.15, .02], colono: [.15, .02], ct: [.35, .02], mri: [.2, 0], psa: [.1, .02], pcr: [.05, .02], pet: [.1, 0], ldct: [.08, 0], ngspan: [.05, 0], liqbx: [.15, .02], aipath: [.1, .04],
+  regis: [0, .08], hpv: [0, .06], web: [0, .05], hbv: [0, .05], aiscr: [.15, .15], callai: [0, .12], home: [0, .06], drone: [0, .12], fednet: [.05, .1], mced: [.4, .2], insens: [.4, .12], qsense: [.05, 0], organoid: [0, .02] };
 
 // [id, name, region, lat, lon, talent, wealth] talent and wealth run 1–5 (typical over the period)
 G.cities = [

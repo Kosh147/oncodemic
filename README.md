@@ -19,6 +19,7 @@ A browser strategy game about cancer research from 1950 onward, a reverse Plague
 | `js/data-scifi.js` | Late-game crises borrowed from science fiction, drawn at random |
 | `js/audio.js`, `js/data-music.js`, `audio/` | Music player, sound effects, track list with licences |
 | `js/cloud.js`, `js/firebase-config.js`, `firestore.rules` | Optional cloud saves |
+| `js/data-patients.js` | Positions of the patient dots, built by `tools/build-patients.py` |
 | `js/data-history.js` | Historical facts with place, picture and Wikipedia source; `python3 tools/check-facts.py [id]` prints the matching sentences of each article |
 | `js/art.js` | Drawn pictures: body map, treatment diagrams, fictional portraits |
 | `js/icons.js` | Tabler Icons (MIT), built by `tools/build-icons.js` |
@@ -50,12 +51,25 @@ Projects, trials, staff and loans cost money every month. Below zero, work slows
 Then `python3 tools/build-earth.py` rebuilds the satellite map. Some scientists have no free portrait and show initials.
 CC BY-SA pictures must keep their credit, and changed versions must keep the same licence.
 
+## Patients on the map
+One dot stands for 5,000 cancer patients a year. Red dies within five years, white survives, teal survives in the player's care. Patients who are never diagnosed are hidden; the legend button "Never diagnosed" shows them in violet.
+- **Cases:** new cases by country and age in 2024, all cancers except non-melanoma skin cancer, from [IARC Cancer Today](https://gco.iarc.who.int/today) (GLOBOCAN 2024). IARC allows non-commercial and educational use with citation; other use needs its written permission.
+- **Ageing and growth:** today's rates by age are applied to each country's age structure in 1950, 1985, 2024 and 2060, from UN World Population Prospects 2024, CC BY 3.0 IGO.
+- **Places:** inside a country, dots follow the HYDE 3.2 population grid (1950, 1985, 2020) from [ISIMIP](https://www.isimip.org), CC BY 4.0. It also tells towns from villages.
+- **Income:** GDP per person from the Maddison Project Database 2023, CC BY 4.0. Growth to 2060 is assumed.
+- **Diagnosis:** a country's share of patients found depends on income and on the technologies it has adopted (`G.dxTech`). Poorer countries adopt later, and villages are behind towns. Research, the player's reach and early-diagnosis programmes raise it.
+- **Check:** for 2020 the model finds 90% / 72% / 52% / 45% of patients in high, upper-middle, lower-middle and low-income countries. Studies of childhood cancer (Lancet Oncology Commission 2020) give 94% / 71% / 49% / 45%; they stand in for all cancers here.
+- **Estimates of this game, not data:** the effect of each technology, the gap between towns and villages, diagnosis before 2020, and everything after 2024. Kosovo, Taiwan, Hong Kong and Somaliland use the average rate of their region.
+- **Colours:** which dots are red is random; their share follows the modelled survival of the region.
+
+`tools/build-patients.py` lists the source files and rebuilds the data.
+
 ## How history is modelled
 Every milestone has a historical year. The world reaches it near that date unless the player is first, and an early discovery pulls later ones forward.
 Each treatment has a relative efficacy per cancer. The engine rescales these so that a run without the player ends near real 5-year survival for 2025.
 "Lives saved" is the difference between the player's world and that historical run.
 
 ## What is approximate
-Survival, incidence, access and funding are rounded estimates. The data were written from general knowledge, not checked entry by entry against sources: verify before using the game for teaching.
+Survival, access and funding are rounded estimates. The data were written from general knowledge, not checked entry by entry against sources: verify before using the game for teaching.
 Many secondary indication years are approximate. In the game each milestone is assigned to one of the playable centres; the true origin is in the milestone text.
 Everything after 2026 is projection or fiction.
