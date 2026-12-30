@@ -72,7 +72,7 @@ G.nation = {}; for (const [n, l] of Object.entries({
 G.decades = {
   1960: ['Drugs in combination', 'Doctors dare to use several poisons at once.'], 1970: ['War on cancer', 'Money arrives. So do scanners and computers.'], 1980: ['The enemy within', 'Cancer genes turn out to be our own.'], 1990: ['Aim, then fire', 'Drugs begin to match a single target.'],
   2000: ['The genome era', 'Three billion letters, open to everyone.'], 2010: ['Immunity unleashed', 'T cells finally see the tumour.'], 2020: ['Data and messengers', 'mRNA and machine learning reach the clinic.'], 2030: ['Beyond the known', 'From here on, history is yours to write.'],
-  2040: ['Inside the body', 'Medicines are built where they are needed.'], 2050: ['No way out', 'Therapies move before the tumour does.'], 2060: ['The last mile', 'Every piece is on the table.'], 2070: ['Against the clock', 'Someone will finish. Will it be you?'],
+  2040: ['Inside the body', 'Medicines are built where they are needed.'], 2050: ['No way out', 'Therapies move before the tumour does.'], 2060: ['The last mile', 'Every piece is on the table.'], 2070: ['Almost there', 'Every year sooner saves millions.'],
 };
 
 /* ---------- more dated events ---------- */

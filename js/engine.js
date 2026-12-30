@@ -86,7 +86,7 @@ const world = (t, surv, prev, bonus, found) => {
   return { dead, glob: alive / cases, reg, can, cut };
 };
 G.nations = NAT;
-const extra = (S, r) => 1 - (1 - .5 * G.reach(S, r)) * Math.pow(.92, (S.prog?.[r]?.n || 0) - (S.prog?.[r]?.until > S.t ? 1 : 0)); // patients found thanks to your centres and programmes
+const extra = (S, r) => 1 - (1 - .5 * G.reach(S, r)) * KK.reduce((a, k) => K[k].r === r && deal(S, k, 'care') ? a * .94 : a, 1) * Math.pow(.92, (S.prog?.[r]?.n || 0) - (S.prog?.[r]?.until > S.t ? 1 : 0)); // patients found thanks to your centres and programmes
 G.dx = S => { if (!S) return historyDx(0); if (!dxNow.has(S)) dxNow.set(S, diagnosis(S.t, id => S.disc[id]?.t, r => extra(S, r))); return dxNow.get(S); };
 G.dxShare = (S, r) => G.dx(S).reg[r];
 // The real case numbers already include the prevention of the past, so only the difference from history counts.
@@ -111,7 +111,7 @@ G.levels = {
 G.newGame = ({ city, name, level = 'normal', seed = Date.now() | 0 }) => {
   const S = { v: 1, rng: seed, t: 0, name, hq: city, sats: [], level, funds: G.levels[level].start, rep: 12, data: .1,
     dept: { lab: 1, ward: 1, out: 1, stat: 1 }, focus: ['ALL'], disc: {}, know: {}, abs: {}, wd: {}, wi: {}, appr: {}, proj: [], trials: [], tid: 0,
-    people: [], fict: [], rel: {}, pact: {}, share: {}, camp: {}, comp: [], mods: [], queue: [], grant: null, nextGrant: 14, nextRival: 26, bub: [], bid: 0,
+    people: [], fict: [], rel: {}, deal: {}, pubs: [], read: {}, comp: [], mods: [], queue: [], grant: null, nextGrant: 14, nextRival: 26, bub: [], bid: 0,
     log: [], hist: [], saved: 0, red: 0, firsts: 0, patients: 0, spent: 0, over: null, last: {} };
   for (const id of TK) { const j = T[id].uni ? 0 : (rnd(S) - .5) * (T[id].fut ? 40 : 16); S.wd[id] = Math.max(6, histT[id] + Math.round(j) + (level === 'hard' && T[id].fut ? -18 : 0)); for (const c in T[id].ind || {}) S.wi[id + '|' + c] = Math.max(S.wd[id] + 12, histI[id + '|' + c] + Math.round((rnd(S) - .5) * 12)); }
   for (const k of KK) S.rel[k] = K[k].r === G.city(city).r ? 6 : 0;
@@ -131,7 +131,7 @@ G.reach = (S, r) => {
   let v = .008 + .011 * S.dept.out; const h = G.city(S.hq);
   if (h.r === r) v += .16 + .018 * S.dept.out;
   let n = 0; for (const id of S.sats) if (G.city(id).r === r) v += n++ ? .07 : .15;
-  for (const k of KK) if (S.pact[k] === 'joint' && K[k].r === r) v += .06;
+  for (const k of KK) if (K[k].r === r) v += (deal(S, k, 'care') ? .1 : 0) + (deal(S, k, 'joint') ? .03 : 0);
   return Math.min(.92, v * (.75 + S.rep / 200));
 };
 const rivalsIn = (r, y) => KK.filter(k => K[k].r === r && K[k].from <= y).length;
@@ -166,7 +166,7 @@ G.upkeep = S => {
     'Departments': Object.entries(S.dept).reduce((a, [d, l]) => a + ({ lab: .055, ward: .04, out: .026, stat: .024 })[d] * Math.pow(1.37, l - 1), 0) * Math.pow(e, .4),
     'Scientists': S.people.reduce((a, id) => a + G.salary(S, G.person(S, id)), 0),
     'Satellite centres': S.sats.length * .05 * e,
-    'Partnerships': KK.reduce((a, k) => a + (S.pact[k] === 'joint' ? .035 : S.pact[k] ? .015 : 0), 0) * e,
+    'Agreements': G.dealList(S).reduce((a, d) => a + G.deals[d.type].up, 0) * e,
     'Diagnosis programmes': Object.values(S.prog || {}).reduce((a, p) => a + p.n, 0) * .012 * e,
     'Clinical trials': S.last.trial || 0,
     'Research projects': S.proj.reduce((a, p) => a + G.projCost(S, p.id), 0) * (S.funds < 0 ? G.work(S) : 1),
@@ -183,7 +183,7 @@ G.maxFocus = S => Math.min(4, 1 + Math.floor(S.dept.ward / 3));
 G.rp = S => 4.2 * Math.pow(1.27, S.dept.lab - 1) * (.72 + .07 * G.city(S.hq).talent) * gmod(S, 'research') * mod(S, 'research') * G.levels[S.level].res * G.work(S);
 G.speed = (S, id) => { // category and people bonuses for one project
   const t = T[id]; let f = 1 + staff(S, t.cat) + (S.people.some(p => G.person(S, p).sig.includes(id)) ? .35 : 0);
-  f *= gmod(S, t.cat); if (S.focus.some(c => t.ind?.[c] || t.fx?.[c] || t.inc?.[c])) f *= 1.2;
+  f *= gmod(S, t.cat); f *= 1 + Math.min(.12, KK.reduce((a, k) => a + (K[k].cats.includes(t.cat) ? (deal(S, k, 'staff') ? .04 : 0) + (deal(S, k, 'joint') ? .05 : 0) : 0) + (t.by === k && deal(S, k, 'joint') ? .05 : 0), 0)); if (S.focus.some(c => t.ind?.[c] || t.fx?.[c] || t.inc?.[c])) f *= 1.2;
   return f;
 };
 G.cost = (S, id) => {
@@ -196,7 +196,7 @@ G.status = (S, id) => has(S, id) ? 'known' : !T[id].pre.every(p => has(S, p)) ? 
 G.wardCap = S => 10 * Math.pow(1.29, S.dept.ward - 1) * gmod(S, 'enrol') * mod(S, 'enrol') * G.work(S) * (1 + .06 * S.sats.length);
 G.pool = (S, c) => { // patients per month who could join a trial
   const y = yr(S.t); let n = 0;
-  for (const r of RK) n += casesOf(r, c, y) * G.dxShare(S, r) * 1000 / 12 * G.reach(S, r) * (S.camp[r] > S.t ? 1.5 : 1);
+  for (const r of RK) n += casesOf(r, c, y) * G.dxShare(S, r) * 1000 / 12 * G.reach(S, r);
   const rare = clamp(.03 / Math.sqrt(C[c].share), .08, .6); // rare cancers concentrate in specialist centres
   return n * rare * .5 * (S.focus.includes(c) ? 1.8 : 1) * S.comp.reduce((a, x) => x.c === c && x.until > S.t ? a * .55 : a, 1);
 };
@@ -230,6 +230,27 @@ G.goal = S => { // progress towards the universal therapy
 const activeC = (S, k) => K[k].from <= yr(S.t);
 G.active = activeC;
 
+/* ---------- agreements with other centres ---------- */
+// y: years, renewed unless stopped · min: trust needed · cost and up: signing and monthly cost (scaled by era) · trust: gained each month
+G.deals = {
+  data: { n: 'Data sharing', i: 'database', y: 5, min: 0, cost: .1, up: .006, trust: .3, d: 'Both centres share patient records every month.' },
+  staff: { n: 'Scientist exchange', i: 'users', y: 3, min: 12, cost: .2, up: .014, trust: .25, d: 'Researchers work in both places. Projects in their strong fields run faster.' },
+  care: { n: 'Care network', i: 'heartbeat', y: 8, min: 18, cost: .7, up: .028, trust: .15, d: 'Train their doctors and treat patients together. More people in their region are found and cured.' },
+  joint: { n: 'Joint research', i: 'microscope', y: 6, min: 30, cost: .5, up: .032, trust: .15, d: 'One plan, shared discoveries, joint papers and global trials.' },
+};
+const deal = (S, k, type) => { const d = S.deal?.[k]; return d && (type ? d[type] : Object.keys(d).length > 0); };
+G.dealList = S => Object.entries(S.deal || {}).flatMap(([k, o]) => Object.entries(o).map(([type, d]) => ({ k, type, d })));
+G.maxDeals = S => 3 + Math.floor(S.dept.out / 3);
+G.dealCost = (S, type) => G.deals[type].cost * Math.pow(era(yr(S.t)), .9);
+G.canGlobal = S => S.sats.length > 0 || G.dealList(S).some(d => d.type === 'joint' || d.type === 'care');
+G.fix = S => { // games saved before agreements had a term
+  S.pubs ??= []; S.read ??= {}; if (S.deal) return; S.deal = {};
+  for (const k in S.pact || {}) if (S.pact[k]) S.deal[k] = { [S.pact[k] === 'joint' ? 'joint' : 'staff']: { t0: S.t, until: S.t + 60, rec: 0, pap: 0, tech: 0 } };
+  delete S.pact; delete S.share; delete S.camp; S.queue = S.queue.filter(q => !q.c);
+};
+G.found = S => { let a = 0, b = 0; const y = yr(S.t); for (const r of RK) { a += G.diagnosed(S, r, y); b += G.allCases(S, r, y); } return a / b; };
+G.stars = S => [2e3, 15e3, 5e4, 11e4, 18e4].filter(x => S.saved + (S.over?.future || 0) >= x).length; // up to five, for lives saved
+
 /* ---------- player actions: each returns an error text or nothing ---------- */
 const A = G.act = {};
 const pay = (S, n) => { if (S.funds < n) return 'Not enough funds.'; S.funds -= n; S.spent += n; };
@@ -254,7 +275,7 @@ A.trial = (S, d, c, g = 'std') => {
   if (S.appr[d + '|' + c]) return 'Already approved for these patients.';
   if (S.trials.some(x => x.d === d && x.c === c)) return 'This trial is already running.';
   if (S.trials.length >= G.maxTrials(S)) return 'All trial teams are busy. Expand the wards.';
-  if (g === 'intl' && !S.sats.length && !KK.some(k => S.pact[k] === 'joint')) return 'An international trial needs a satellite centre or a joint programme.';
+  if (g === 'intl' && !S.sats.length && !G.canGlobal(S)) return 'A global trial needs a satellite, joint research or a care network.';
   if (S.funds < 0) return 'Pay your debts first.';
   S.trials.push({ id: ++S.tid, d, c, g, ph: 1, en: 0, wait: 0, t0: S.t });
 };
@@ -262,25 +283,40 @@ A.endTrial = (S, id) => { S.trials = S.trials.filter(x => x.id !== id); S.rep = 
 G.candidates = S => { const y = yr(S.t); return [...G.people.filter(p => p.from <= y && y < p.to), ...S.fict.filter(p => !p.gone)].filter(p => !S.people.includes(p.id) && !S.last['no_' + p.id]); };
 A.hire = (S, id) => { const p = G.person(S, id); if (S.people.length >= G.maxPeople(S)) return 'No free position. Expand the laboratories.'; if (S.rep < p.rep) return `Needs a reputation of ${p.rep}.`; const e = pay(S, G.hireCost(S, p)); if (e) return e; S.people.push(id); note(S, 'me', `${p.n} joins ${S.name}.`); };
 A.fire = (S, id) => { S.people = S.people.filter(x => x !== id); };
-A.shareData = (S, k) => {
-  if ((S.share[k] || -99) > S.t - 24) return 'You exchanged data less than two years ago.'; if (S.rel[k] < -20) return 'They do not trust you.';
-  S.share[k] = S.t; const g = Math.min(S.data * .009 + .03, K[k].power * .011 * era(yr(S.t))); S.data += g; S.rel[k] = Math.min(100, S.rel[k] + 9); return { ok: `You receive ${G.num(g * 1000)} records.` };
+A.sign = (S, k, type, free) => {
+  const D = G.deals[type]; if (deal(S, k, type)) return 'This agreement is already running.'; if (!activeC(S, k)) return 'This centre does not exist yet.';
+  if (!free && S.rel[k] < D.min) return `Needs trust of ${D.min}.`; if (G.dealList(S).length >= G.maxDeals(S)) return 'Your outreach office cannot manage more agreements.';
+  if (!free) { const e = pay(S, G.dealCost(S, type)); if (e) return e; }
+  (S.deal[k] ??= {})[type] = { t0: S.t, until: S.t + D.y * 12, rec: 0, pap: 0, tech: 0 }; S.rel[k] = Math.min(100, S.rel[k] + 4);
+  if (type === 'joint' || type === 'staff') for (const id in S.abs) if (T[id].by === k) S.abs[id] = Math.min(S.abs[id], S.t + 2);
+  note(S, 'pact', `${D.n} with ${K[k].s} begins, for ${D.y} years.`); return { ok: `${D.n} runs for ${D.y} years` };
 };
-A.pact = (S, k, type) => {
-  if (!type) { S.pact[k] = null; S.rel[k] -= 15; return; }
-  const min = type === 'joint' ? 35 : 12; if (S.rel[k] < min) return `Needs a relationship of ${min}.`;
-  if (Object.values(S.pact).filter(Boolean).length >= 2 + S.dept.out) return 'Your outreach office cannot manage more agreements.';
-  S.pact[k] = type; S.rel[k] = Math.min(100, S.rel[k] + 5); for (const id in S.abs) if (T[id].by === k) S.abs[id] = Math.min(S.abs[id], S.t + 2);
-  note(S, 'pact', type === 'joint' ? `Joint programme with ${K[k].s}.` : `Knowledge exchange with ${K[k].s}.`);
+A.unsign = (S, k, type) => { const d = deal(S, k, type); if (!d) return; delete S.deal[k][type]; S.rel[k] = Math.max(-100, S.rel[k] - 8); note(S, 'event', `${G.deals[type].n} with ${K[k].s} ends early.`); };
+A.renew = (S, k, type) => { const d = deal(S, k, type); if (d) d.stop = !d.stop; };
+const publish = (S, n, k, id) => { S.pubs.unshift({ t: S.t, n, k, id }); S.last.pub = n; };
+G.lower = x => x.replace(/^[A-Z](?=[a-z])/, c => c.toLowerCase());
+const partners = S => { // agreements work every month
+  for (const { k, type, d } of G.dealList(S)) {
+    const D = G.deals[type]; S.rel[k] = Math.min(100, S.rel[k] + D.trust);
+    if (type === 'data' || type === 'joint' || type === 'care') { const g = Math.min(S.data * .0006 + .002, K[k].power * .0007 * era(yr(S.t))) * (type === 'data' ? 1 : .4); S.data += g; d.rec += g; }
+    if (type === 'joint' && (S.t - d.t0) % 20 === 19) {
+      const p = S.proj.filter(p => K[k].cats.includes(T[p.id].cat))[0] || S.proj[0], known = TK.filter(id => has(S, id) && K[k].cats.includes(T[id].cat)).sort((a, b) => S.know[b] - S.know[a])[0], id = p?.id || known; d.pap++; praise(S, 1); if (p) p.p += G.cost(S, p.id) * .06;
+      if (id) publish(S, `${T[id].n}: a joint study`, k, id);
+    }
+    if (S.t < d.until) continue;
+    if (d.stop || S.funds < 0) { delete S.deal[k][type]; note(S, 'pact', `${D.n} with ${K[k].s} is complete.${d.rec ? ` ${G.num(d.rec * 1000)} records shared.` : ''}${d.pap ? ` ${d.pap} joint papers.` : ''}`); }
+    else { d.until += D.y * 12; note(S, 'pact', `${D.n} with ${K[k].s} is renewed for ${D.y} years.`); }
+  }
 };
+A.paper = (S, id, how) => {
+  const p = G.papers.find(p => p.id === id); if (!p || S.read[id] || p.t > S.t) return; if (S.t - p.t > G.FRESH) return 'This work is already common knowledge.'; S.read[id] = how;
+  if (how === 'lab') { const l = p.link.filter(x => T[x] && !has(S, x)); if (l[0]) { G.apply(S, { tech: { [l[0]]: .25 } }); return { ok: `${T[l[0]].n}: 25% of the work is done` }; } S.mods.push({ k: 'research', f: 1.08, until: S.t + 18 }); return { ok: 'Research runs 8% faster for 18 months' }; }
+  if (how === 'care') { S.mods.push({ k: 'care', f: 1.25, until: S.t + 36 }); return { ok: 'Your patients get better care for three years' }; }
+  if (p.k && activeC(S, p.k)) { S.rel[p.k] = Math.min(100, S.rel[p.k] + 10); return { ok: `Trust of ${K[p.k].s} +10` }; } G.apply(S, { rel: 3 }); return { ok: 'Trust of all centres +3' };
+};
+G.FRESH = 60; // months during which a paper is news
 G.progCost = (S, r) => 1.6 * Math.pow(era(yr(S.t)), .9) * (1 + .35 * (S.prog?.[r]?.n || 0));
 A.programme = (S, r) => { const p = S.prog?.[r]; if (p?.n >= 8) return 'This region has eight programmes, the maximum.'; if (p?.until > S.t) return 'The last programme is still being set up.'; const e = pay(S, G.progCost(S, r)); if (e) return e; (S.prog ??= {})[r] = { n: (p?.n || 0) + 1, until: S.t + 18 }; praise(S, 1.5); measure(S); note(S, 'me', `Early-diagnosis programme starts in ${R[r].n}.`); return { ok: 'More patients will be found in time' }; };
-G.campCost = S => 1.2 * Math.pow(era(yr(S.t)), .9);
-A.compete = (S, k) => {
-  if (S.pact[k]) return 'End your agreement with them first.'; if (S.camp[K[k].r] > S.t) return 'A campaign is already running in this region.';
-  const e = pay(S, G.campCost(S)); if (e) return e; S.camp[K[k].r] = S.t + 24; S.last['slow_' + k] = S.t + 24;
-  KK.forEach(x => { if (K[x].r === K[k].r) S.rel[x] = Math.max(-100, S.rel[x] - (x === k ? 22 : 6)); }); note(S, 'comp', `Recruitment campaign against ${K[k].s}. More patients in ${R[K[k].r].n} for two years.`);
-};
 G.grantOdds = S => {
   const g = S.grant; if (!g) return null;
   const mine = (S.funds < 0 ? -18 : 0) + S.rep * .75 + Math.min(24, TK.filter(id => T[id].cat === g.cat && has(S, id)).length * 1.6) + S.dept.stat * 2;
@@ -312,6 +348,7 @@ G.apply = (S, e) => {
   for (const k in e.relc || {}) S.rel[k] = clamp(S.rel[k] + e.relc[k], -100, 100);
   for (const id in e.tech || {}) if (!has(S, id)) { const p = S.proj.find(p => p.id === id), a = e.tech[id] * G.cost(S, id); if (p) p.p += a; else S.last['p_' + id] = (S.last['p_' + id] || 0) + a; }
   if (e.mod) S.mods.push({ k: e.mod[0], f: e.mod[1], until: S.t + e.mod[2] });
+  if (e.sign) A.sign(S, ...e.sign, true);
   if (e.comp) S.comp.push({ ...e.comp, until: S.t + 30 });
   if (e.wd) S.wd[e.wd[0]] = Math.max(S.t + 3, S.wd[e.wd[0]] + e.wd[1]);
   if (e.calm) { const c = (S.crises || []).filter(c => c.id === e.cid)[0]; if (c) { c.until = S.t + Math.round((c.until - S.t) * (1 - e.calm)); S.mods.forEach(m => { if (m.cid === c.id) m.until = c.until; }); } }
@@ -335,10 +372,12 @@ const discover = (S, id, by) => {
       for (const d of TK) if (T[d].pre.includes(id) && !S.disc[d]) S.wd[d] = Math.max(S.t + 18, S.wd[d] - lead * .25);
       for (const c in T[id].ind || {}) S.wi[id + '|' + c] = Math.max(S.t + 66, S.wi[id + '|' + c] - lead * .4);
     }
-    S.last.found = id;
+    S.last.found = id; publish(S, `${T[id].n}: first report`, null, id); for (const k of KK) S.rel[k] = Math.min(100, S.rel[k] + 1);
+    for (const { k, type, d } of G.dealList(S)) if (type === 'joint' && K[k].cats.includes(T[id].cat)) d.tech++;
   } else {
     if (S.proj.some(p => p.id === id)) S.last.scooped = id;
-    S.abs[id] = S.t + (S.pact[by] ? 3 : Math.max(10, 34 - S.dept.stat - S.rel[by] / 8));
+    S.abs[id] = S.t + (deal(S, by, 'joint') || deal(S, by, 'staff') ? 3 : S.last.scooped === id || deal(S, by) ? 8 : Math.max(10, 34 - S.dept.stat - S.rel[by] / 8));
+    if (deal(S, by, 'joint')) deal(S, by, 'joint').tech++;
     note(S, 'world', `${K[by].s}: ${T[id].n}.`, id);
   }
 };
@@ -346,17 +385,17 @@ const approve = (S, key, by) => {
   const [d, c] = key.split('|'); S.appr[key] = { t: S.t, by }; const e = G.eff(d, c);
   if (by === 'me') {
     praise(S, 2.5 + e * 9); S.funds += .8 * Math.pow(era(yr(S.t)), .8);
-    note(S, 'appr', `Your trials succeed: ${T[d].n} approved for ${C[c].s.toLowerCase()} patients.`.replace(/for (all|aml|cml|nhl) /, (_, x) => `for ${x.toUpperCase()} `).replace('hodgkin', 'Hodgkin'), d); S.last.approved = key;
+    note(S, 'appr', `Your trials succeed: ${T[d].n} approved for ${C[c].s.toLowerCase()} patients.`.replace(/for (all|aml|cml|nhl) /, (_, x) => `for ${x.toUpperCase()} `).replace('hodgkin', 'Hodgkin'), d); S.last.approved = key; publish(S, `${T[d].n} in ${G.lower(C[c].n).replace('hodgkin', 'Hodgkin')}: phase III results`, null, d);
   } else {
     note(S, 'wappr', `${T[d].n} approved for ${C[c].n}.`, d);
-    const mine = S.trials.find(x => x.d === d && x.c === c); if (mine) { S.trials = S.trials.filter(x => x !== mine); S.data += mine.en / 1000; note(S, 'comp', `Another group finished first. Your trial of ${T[d].n} closes and its data are pooled.`); }
+    const mine = S.trials.find(x => x.d === d && x.c === c); if (mine) { S.trials = S.trials.filter(x => x !== mine); S.data += mine.en / 1000; note(S, 'wappr', `${T[d].n} is proven elsewhere, so patients get it now. Your trial closes and its data are pooled.`); }
   }
 };
 G.uniPhase = ['Phase I: dose and safety', 'Phase II: basket of tumour types', 'Phase III: worldwide, against best care'];
 const measure = S => {
   const disc = id => S.disc[id]?.t, surv = survival(S.t, disc, k => S.appr[k]?.t), prev = prevent(S.t, disc);
   dxNow.delete(S); const dn = G.dx(S).reg, dh = historyDx(S.t).reg; // finding more patients than history did means treating more of them
-  const w = world(S.t, surv, prev, r => G.reach(S, r) * .45, r => clamp(Math.pow(dn[r] / dh[r], .7), .7, 1.8)), h = G.history(S.t);
+  const w = world(S.t, surv, prev, r => Math.min(.95, (G.reach(S, r) * .45 + KK.reduce((a, k) => a + (K[k].r === r && deal(S, k, 'care') ? .06 : 0), 0)) * mod(S, 'care')), r => clamp(Math.pow(dn[r] / dh[r], .7), .7, 1.8)), h = G.history(S.t);
   S.now = { surv, reg: w.reg, glob: w.glob, can: w.can, cut: w.cut, hglob: h.glob, dead: w.dead, hdead: h.dead };
   return w;
 };
@@ -374,19 +413,22 @@ const eventFor = S => {
   }
   if (S.t >= S.nextRival && !S.queue.length) {
     S.nextRival = S.t + 20 + Math.floor(rnd(S) * 22); const act = KK.filter(k => activeC(S, k)), k = pick(S, act), n = K[k].s, c = S.trials.length && rnd(S) < .7 ? pick(S, S.trials).c : S.focus[0] || 'BRE', cost = G.income(S) * 2.5;
+    const want = ['care', 'joint', 'staff', 'data'].find(t => !deal(S, k, t) && S.rel[k] >= G.deals[t].min - 8);
+    if (want && G.dealList(S).length < G.maxDeals(S) && rnd(S) < .45) { const D = G.deals[want]; S.queue.push({ n: `${n} offers an agreement`, d: `${D.n} for ${D.y} years. ${D.d}`, ch: [['Sign it', { sign: [k, want] }], ['Not now', {}]], c: k }); return; }
     const own = TK.filter(id => T[id].by === k && !S.disc[id] && G.status(S, id) === 'open' && S.wd[id] - S.t < 130).sort((a, b) => S.wd[a] - S.wd[b])[0];
-    if (own && S.rel[k] > -10 && rnd(S) < .55) S.queue.push({ n: `${n} proposes a joint project`, d: `They are working on ${T[own].n.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())} and offer to share the load. If you refuse, they continue alone.`, ch: [['Work together', { tech: { [own]: .4 }, wd: [own, -8], relc: { [k]: 14 } }], ['Race them', { relc: { [k]: -10 }, mod: ['research', 1.1, 18] }], ['Decline politely', { relc: { [k]: -2 }}]], c: k });
-    else if (S.people.length && rnd(S) < .3 && S.rel[k] < 25) { const p = G.person(S, pick(S, S.people)); S.queue.push({ n: `${n} wants your scientist`, d: `${p.n} has an offer with a larger laboratory.`, ch: [['Match the offer', { fx: Math.min(G.hireCost(S, p) * .8, cost * 2) }], ['Let them go with thanks', { lose: p.id, relc: { [k]: 15 } }]], c: k }); }
-    else if (c !== '*') S.queue.push({ n: `${n} recruits the same patients`, d: `${n} opens a competing study for people with ${C[c].n.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase()).replace('hodgkin', 'Hodgkin')}. There are not enough patients for both.`, ch: [['Merge the two studies', { relc: { [k]: 16 }, data: .015, f: -.8 }], ['Outbid them', { fx: cost, relc: { [k]: -14 }, mod: ['enrol', 1.2, 24] }], ['Ignore them', { comp: { c, by: k } }]], c: k });
+    if (own && S.rel[k] > -10 && rnd(S) < .55) S.queue.push({ n: `${n} proposes a joint project`, d: `They are working on ${T[own].n.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase())} and offer to share the load.`, ch: [['Work together', { tech: { [own]: .4 }, wd: [own, -8], relc: { [k]: 14 } }], ['Send them our records', { wd: [own, -8], relc: { [k]: 8 }, rep: 1 }], ['Decline politely', { relc: { [k]: -2 }}]], c: k });
+    else if (S.people.length && rnd(S) < .3 && S.rel[k] < 25) { const p = G.person(S, pick(S, S.people)); S.queue.push({ n: `${n} invites your scientist`, d: `${p.n} has an offer with a larger laboratory.`, ch: [['Share the post between both centres', { relc: { [k]: 12 }, mod: ['research', .95, 18] }], ['Match the offer', { fx: Math.min(G.hireCost(S, p) * .8, cost * 2) }], ['Let them go with thanks', { lose: p.id, relc: { [k]: 15 } }]], c: k }); }
+    else if (rnd(S) < .6) S.queue.push({ n: `${n} asks for help`, d: `Its wards are full, and people in ${K[k].city} wait months for treatment.`, ch: [['Treat them in our wards', { fx: cost * .5, rep: 4, relc: { [k]: 12 }, data: .01 }], ['Send doctors for a year', { mod: ['research', .95, 12], rep: 3, relc: { [k]: 14 } }], ['We are full too', { relc: { [k]: -2 } }]], c: k });
+    else if (c !== '*') S.queue.push({ n: `${n} studies the same patients`, d: `${n} opens a similar study for people with ${C[c].n.replace(/^[A-Z](?=[a-z])/, x => x.toLowerCase()).replace('hodgkin', 'Hodgkin')}. There are not enough patients for both.`, ch: [['Merge the two studies', { relc: { [k]: 16 }, data: .015, f: -.8 }], ['Test different questions', { relc: { [k]: 6 }, data: .005 }], ['Run both separately', { comp: { c, by: k } }]], c: k });
   }
 };
 G.step = S => {
-  if (S.over) return; S.t++; const y = yr(S.t); delete S.last.found; delete S.last.approved; delete S.last.scooped;
+  if (S.over) return; G.fix(S); S.t++; delete S.last.pub; delete S.last.mile; const y = yr(S.t); delete S.last.found; delete S.last.approved; delete S.last.scooped;
   S.mods = S.mods.filter(m => m.until > S.t); if (S.crises?.length) S.crises = S.crises.filter(c => c.until > S.t); S.comp = S.comp.filter(m => m.until > S.t);
   // the world discovers, publishes and approves
   for (const id of TK) if (!S.disc[id]) {
     const k = T[id].by, d = S.wd[id] - S.t;
-    if (d < 144 && d > 0) S.wd[id] += (S.pact[k] === 'joint' ? -.22 : S.pact[k] ? -.12 : 0) + (S.last['slow_' + k] > S.t ? .3 : 0) - (S.rel[k] > 0 ? S.rel[k] / 1500 : 0);
+    if (d < 144 && d > 0) S.wd[id] += (deal(S, k, 'joint') ? -.22 : 0) + (deal(S, k, 'staff') ? -.1 : 0) - (S.rel[k] > 0 ? S.rel[k] / 1500 : 0);
     if (S.wd[id] <= S.t && T[id].pre.every(p => S.disc[p] && S.disc[p].t < S.t - 5)) discover(S, id, k);
   }
   for (const id in S.abs) if (S.abs[id] <= S.t && T[id].pre.every(p => has(S, p))) learn(S, id);
@@ -430,7 +472,8 @@ G.step = S => {
       S.fict.push({ id: 'x' + S.fict.length, n: pick(S, G.fictFirst) + ' ' + pick(S, G.fictLast), from: y, to: Math.floor(y) + 14 + Math.floor(rnd(S) * 16), cat, b, sig: soon.length ? [pick(S, soon)] : [], rep: Math.round(b * 1.1), d: pick(S, G.fictNote[cat]) + '.', fict: 1, born: S.t });
     }
   }
-  for (const k of KK) S.rel[k] *= S.pact[k] ? 1 : .998;
+  for (const k of KK) S.rel[k] *= deal(S, k) ? 1 : .998;
+  partners(S);
   // calls, surprises, gifts
   if (S.grant && S.grant.until <= S.t) S.grant = null;
   if (!S.grant && S.t >= S.nextGrant) {
@@ -442,11 +485,13 @@ G.step = S => {
   if (rnd(S) < .2 && S.bub.length < 4) { const rs = RK.filter(r => rnd(S) < G.reach(S, r) * 2.5), r = rs.length ? pick(S, rs) : G.city(S.hq).r, k = pick(S, ['fund', 'data', 'idea']), ci = pick(S, G.cities.filter(c => c.r === r)); S.bub.push({ id: ++S.bid, k, city: ci.id, x: pick(S, G.bubbles[k]), until: S.t + 14 }); }
   eventFor(S);
   const w = measure(S); S.saved += S.now.hdead - w.dead;
+  for (const m of [10, 100, 500, 1e3, 5e3, 1e4, 2e4, 3e4, 4e4, 5e4, 75e3, 1e5]) if (S.saved >= m && !((S.mile || 0) >= m)) { S.mile = m; S.last.mile = m; note(S, 'life', `${G.num(m * 1000)} lives saved.`); }
   if (S.t % 12 === 0) S.hist.push([Math.round(y), +w.glob.toFixed(4), +S.now.hglob.toFixed(4)]);
-  if (S.disc.UNI && S.disc.UNI.by !== 'me' && S.t - S.disc.UNI.t > 48) finish(S, S.pact[S.disc.UNI.by] === 'joint' ? 'shared' : 'lost');
+  if (S.disc.UNI && S.disc.UNI.by !== 'me' && S.t - S.disc.UNI.t > 48) finish(S, deal(S, S.disc.UNI.by) ? 'shared' : 'lost');
   if (y >= 2100) finish(S, 'time');
 };
-const finish = (S, how) => { S.over = { how, t: S.t }; measure(S); };
+// After a cure the therapy spreads for ten years. Lives it saves by 2080 count as well, so an earlier cure is always better.
+const finish = (S, how) => { S.over = { how, t: S.t }; measure(S); let f = 0; if (['win', 'shared', 'lost'].includes(how)) for (let m = 1; S.t + m < 1560; m++) f += S.now.dead * .8 * Math.min(1, m / 120); S.over.future = f; };
 
 /* ---------- formatting shared by the interface and tools ---------- */
 G.money = v => { const a = Math.abs(v), s = v < 0 ? '−' : ''; return s + '$' + (a >= 1000 ? (a / 1000).toFixed(2) + 'B' : a >= 100 ? a.toFixed(0) + 'M' : a >= 1 ? a.toFixed(1) + 'M' : (a * 1000).toFixed(0) + 'k'); };

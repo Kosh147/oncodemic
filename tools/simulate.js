@@ -1,5 +1,5 @@
 // Balance check: node tools/simulate.js [runs]. Prints the historical survival curve, then bot results.
-for (const f of ['data-world', 'data-tech', 'data-people', 'data-events', 'data-more', 'data-future', 'data-scifi', 'data-patients', 'engine']) require('../js/' + f + '.js');
+for (const f of ['data-world', 'data-tech', 'data-people', 'data-events', 'data-more', 'data-future', 'data-scifi', 'data-patients', 'data-papers', 'engine']) require('../js/' + f + '.js');
 const G = globalThis.G, T = G.tech, runs = +process.argv[2] || 6, A = G.act;
 console.log('Historical model, 5-year survival %   (k = scaling)');
 for (const c in G.cancers) console.log(G.cancers[c].s.padEnd(13), [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2025, 2045, 2070].map(y => String(Math.round(G.history((y - 1950) * 12).surv[c] * 100)).padStart(4)).join(''), ' k', G.kc[c].toFixed(2));
@@ -37,7 +37,7 @@ function play(S, skill) {
     if (S.sats.length < 6 && S.funds > G.satCost(S) * 1.6) A.sat(S, ['lon', 'tyo', 'nyc', 'sha', 'sao', 'del', 'cai', 'nai'].find(c => !S.sats.includes(c) && c !== S.hq));
     const p = G.candidates(S).filter(p => p.rep <= S.rep).sort((a, b) => b.b - a.b)[0]; if (p && S.funds > G.hireCost(S, p) * 2) A.hire(S, p.id);
   } else if (S.funds < 0 && S.red > 2) { if (S.people.length) A.fire(S, S.people[0]); else ['out', 'ward', 'stat', 'lab'].some(d => !A.reduce(S, d)); }
-  if (S.t % 24 === 0) for (const k in G.centres) if (G.active(S, k)) { A.shareData(S, k); if (skill === 1 && !S.pact[k] && S.rel[k] > 12) A.pact(S, k, 'share'); if (skill === 1 && S.rel[k] > 40 && S.pact[k] === 'share') A.pact(S, k, 'joint'); }
+  if (S.t % 24 === 0) for (const k in G.centres) if (G.active(S, k)) for (const t of skill === 1 ? ['joint', 'care', 'staff', 'data'] : ['data']) if (S.funds > 10 * G.dealCost(S, t) + 4 * out) A.sign(S, k, t);
   if (S.focus.length < G.maxFocus(S)) A.focus(S, ['ALL', 'BRE', 'LUN', 'PAN', 'CRC'].find(c => !S.focus.includes(c)));
 }
 if (require.main === module) for (const city of ['bos', 'par', 'bom']) for (const b in bots) for (let i = 0; i < runs; i++) {

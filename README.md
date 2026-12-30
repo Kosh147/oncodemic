@@ -21,7 +21,8 @@ A browser strategy game about cancer research from 1950 onward, a reverse Plague
 | `js/cloud.js`, `js/firebase-config.js`, `firestore.rules` | Optional cloud saves |
 | `js/data-patients.js` | Positions of the patient dots, built by `tools/build-patients.py` |
 | `js/data-history.js` | Historical facts with place, picture and Wikipedia source; `python3 tools/check-facts.py [id]` prints the matching sentences of each article |
-| `js/art.js` | Drawn pictures: body map, treatment diagrams, fictional portraits |
+| `js/data-papers.js` | 44 landmark papers with DOI, built by `tools/build-papers.py` from Crossref records |
+| `js/art.js` | Drawn pictures: body map, treatment diagrams, fictional portraits, and pencil sketches of 15 scientists without a free photo (not exact likenesses) |
 | `js/icons.js` | Tabler Icons (MIT), built by `tools/build-icons.js` |
 | `img/`, `js/data-images.js` | Pictures with author, licence and source link |
 
@@ -63,6 +64,12 @@ One dot stands for 5,000 cancer patients a year. Red dies within five years, whi
 - **Colours:** which dots are red is random; their share follows the modelled survival of the region.
 
 `tools/build-patients.py` lists the source files and rebuilds the data.
+
+## Working with other centres
+The goal is patients: how many survive, how many are found, and a therapy for every tumour. Other centres are partners, and a cure found elsewhere still counts.
+- **Agreements** run for a term and renew unless stopped: data sharing (5 years), scientist exchange (3), care network (8), joint research (6). Terms, costs and effects are game estimates.
+- **Papers** appear on the map in the month they were published. Titles, authors, journals and dates come from Crossref; the one-line findings were written for the game from general knowledge.
+- **Lives saved** compares the player's world with the historical run. After a cure, lives saved until 2080 are projected with a ten-year spread, so an earlier cure always scores more.
 
 ## How history is modelled
 Every milestone has a historical year. The world reaches it near that date unless the player is first, and an early discovery pulls later ones forward.
