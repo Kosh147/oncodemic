@@ -22,6 +22,7 @@ A browser strategy game about cancer research from 1950 onward, a reverse Plague
 | `js/data-patients.js` | Positions of the patient dots, built by `tools/build-patients.py` |
 | `js/data-history.js` | Historical facts with place, picture and Wikipedia source; `python3 tools/check-facts.py [id]` prints the matching sentences of each article |
 | `js/data-papers.js` | 44 landmark papers with DOI, built by `tools/build-papers.py` from Crossref records |
+| `js/data-local.js` | Yearly GDP, medicines agency and review time for the 44 countries with a city, built by `tools/build-local.py` |
 | `js/art.js` | Drawn pictures: body map, treatment diagrams, fictional portraits, and pencil sketches of 15 scientists without a free photo (not exact likenesses) |
 | `js/icons.js` | Tabler Icons (MIT), built by `tools/build-icons.js` |
 | `img/`, `js/data-images.js` | Pictures with author, licence and source link |
@@ -70,6 +71,13 @@ The goal is patients: how many survive, how many are found, and a therapy for ev
 - **Agreements** run for a term and renew unless stopped: data sharing (5 years), scientist exchange (3), care network (8), joint research (6). Terms, costs and effects are game estimates.
 - **Papers** appear on the map in the month they were published. Titles, authors, journals and dates come from Crossref; the one-line findings were written for the game from general knowledge.
 - **Lives saved** compares the player's world with the historical run. After a cure, lives saved until 2080 are projected with a ten-year spread, so an earlier cure always scores more.
+
+## Location, authorities and the local economy
+- **Rich or poor for its time:** a country's GDP per person in that year sets local prices, the strength of fundamental research, and how many patients join a trial. Seoul is cheap in 1950 and expensive in 2024.
+- **Strategy:** fundamental fields (biology, targeted drugs, immunotherapy, technology) run faster in rich countries. Trials in poorer countries cost less, recruit faster and bring more records. Satellites let one centre do both.
+- **Good and bad years:** until 2022 local income follows real GDP (Maddison Project Database 2023, CC BY 4.0) against the five years before and what is normal for that country. Later years are invented. Ukraine and Kazakhstan have separate data only since the 1970s; earlier years repeat the first value.
+- **Authorities:** support of the government changes public money and review time. Trials wait for a review before they start.
+- **Estimates of this game:** price levels, research strength, recruitment and review months. Published cost comparisons for India and China range from about 25% to 60% below the United States, mostly from industry sources. Agency names are current ones; before they existed the game says Ministry of Health. Scenes with authorities are typical, not real cases.
 
 ## How history is modelled
 Every milestone has a historical year. The world reaches it near that date unless the player is first, and an early discovery pulls later ones forward.

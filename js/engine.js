@@ -135,13 +135,35 @@ G.reach = (S, r) => {
   return Math.min(.92, v * (.75 + S.rep / 200));
 };
 const rivalsIn = (r, y) => KK.filter(k => K[k].r === r && K[k].from <= y).length;
+/* ---------- local conditions: the country around a centre ---------- */
+// Income comes from yearly GDP per person (js/data-local.js). How it turns into prices, research strength and review time is a game estimate.
+const LOC = {}; for (const [n, cities, rev, agency, since, gdp] of G.local) for (const c of cities.split(' ')) LOC[c] = { n, rev, agency, since, gdp };
+const gdpAt = (l, y) => y <= 2022 ? lin(l.gdp.map((v, i) => [1950 + i, v]), y) : l.gdp[72] * Math.pow(1 + clamp(.035 - .006 * Math.log(l.gdp[72] / 1000), .01, .035), y - 2022);
+const FUND = ['bio', 'target', 'immuno', 'comp']; // fields that live from fundamental science
+G.isFund = cat => FUND.includes(cat);
+G.where = (id, y) => {
+  const l = LOC[id], g = gdpAt(l, y), centre = 5000 * Math.pow(3, Math.min(1, (y - 1950) / 70)), L = 1 / (1 + Math.exp(-Math.log(g / centre) / .42)); // 0 = low income, 1 = high income, for the time
+  const strict = lin([[1950, .3], [1962, .5], [1975, 1.3], [2000, 1.4], [2025, 1]], y); // rules grew after thalidomide, later reviews became faster
+  return { n: l.n, gdp: g, L, price: .45 + .55 * L, fund: .78 + .3 * L, open: 1.45 - .5 * L, data: 1.35 - .4 * L, months: Math.max(1, Math.round(l.rev * strict * (l.n === 'China' && y > 1985 && y < 2018 ? 2.5 : 1))), agency: l.agency && y >= l.since ? l.agency : 'Ministry of Health' };
+};
+// Good and bad years. Until 2022 this is real growth compared with the five years before; later it is drawn at random.
+const ratio = (l, y) => { const at = q => l.gdp[clamp(Math.floor(q) - 1950, 0, 72)]; return at(y) / ([1, 2, 3, 4, 5].reduce((a, k) => a + at(y - k), 0) / 5); };
+const boom = (l, y) => { l.norm ??= Array.from({ length: 67 }, (_, i) => ratio(l, 1956 + i)).sort((a, b) => a - b)[33]; return clamp(Math.pow(ratio(l, Math.max(y, 1955)) / l.norm, 1.5), .55, 1.3); }; // against what is normal for this country
+G.economy = (S, id = S.hq) => { const l = LOC[id], y = yr(S.t); return y < 2023 ? y < 1955 ? 1 : boom(l, y) : S.eco ?? 1; };
+G.gov = S => S.gov ?? 50; // support of the authorities where the main centre stands, 0 to 100
+G.sites = S => [S.hq, ...S.sats];
+G.siteOf = (S, x) => G.sites(S).includes(x.at) ? x.at : S.hq;
+G.review = (S, id, g) => { const m = c => G.where(c, yr(S.t)).months, v = g === 'intl' ? Math.max(...G.sites(S).map(m)) : m(id); return Math.max(1, v + (id === S.hq ? G.gov(S) > 75 ? -1 : G.gov(S) < 25 ? 2 : 0 : 0)); };
+// costs and patients of a trial at one site; a global trial takes the average of all sites
+G.siteFx = (S, x) => { const y = yr(S.t), l = (x.g === 'intl' ? G.sites(S) : [G.siteOf(S, x)]).map(c => G.where(c, y)), av = k => l.reduce((a, w) => a + w[k], 0) / l.length; return { price: av('price'), open: av('open'), data: av('data') }; };
+G.fundHere = S => { const y = yr(S.t), h = G.where(S.hq, y).fund; return Math.max(h, ...S.sats.map(c => G.where(c, y).fund * .94)); }; // a laboratory abroad can do the fundamental part
 G.siteInfo = (id, y = 1950) => { // used on the founding screen
   const c = G.city(id), n = rivalsIn(c.r, y), near = KK.map(k => [Math.hypot((K[k].lat - c.lat), (K[k].lon - c.lon) * Math.cos(c.lat / 57.3)), k]).sort((a, b) => a[0] - b[0])[0];
-  return { cases: incid(c.r, y) * historyDx(0).reg[c.r], invest: invest(c.r, y) * (.55 + c.wealth * .12) / (1 + .06 * n), talent: c.talent, rivals: n, near: near[1], km: Math.round(near[0] * 111) };
+  return { cases: incid(c.r, y) * historyDx(0).reg[c.r], invest: invest(c.r, y) * (.67 + G.where(id, y).L * .48) / (1 + .06 * n), talent: c.talent, rivals: n, near: near[1], km: Math.round(near[0] * 111) };
 };
 G.income = S => {
   const y = yr(S.t), h = G.city(S.hq); let b = 1.5;
-  for (const r of RK) b += invest(r, y) * G.reach(S, r) * (r === h.r ? .55 + h.wealth * .12 : .8) / (1 + .06 * rivalsIn(r, y));
+  for (const r of RK) b += invest(r, y) * G.reach(S, r) * (r === h.r ? (.67 + G.where(S.hq, y).L * .48) * G.economy(S) * (.85 + G.gov(S) * .003) : .8) / (1 + .06 * rivalsIn(r, y));
   const roy = S.last.roy || 0;
   return .1 * Math.pow(era(y), .95) * b * (.55 + S.rep / 62) * G.levels[S.level].inc * mod(S, 'income') + roy + (S.endow || 0) * .045 / 12;
 };
@@ -157,13 +179,14 @@ G.rate = S => lin(RATES, Math.min(2040, yr(S.t))) + .06 * clamp(G.debt(S) / Math
 G.loanOffer = S => { const a = Math.min(G.creditLimit(S) - G.debt(S), 6 * (S.last.inc || G.income(S))); return a < .3 ? 0 : a; };
 G.CLOSE = 12; // months in the red before the board closes the centre
 G.work = S => S.funds >= 0 ? 1 : S.red < 2 ? .6 : S.red < 5 ? .3 : 0; // unpaid laboratories slow down, then stop
-G.projCost = (S, id) => .0085 * T[id].sz * Math.pow(era(yr(S.t)), 1.35) * (S.disc[id] ? .4 : 1);
+G.local$ = S => .4 + .6 * G.where(S.hq, yr(S.t)).price; // part of each bill is paid at local prices
+G.projCost = (S, id) => G.local$(S) * .0085 * T[id].sz * Math.pow(era(yr(S.t)), 1.35) * (S.disc[id] ? .4 : 1);
 G.runway = S => { const net = (S.last.inc ?? G.income(S)) - (S.last.out ?? 0); return S.funds < 0 ? 0 : net >= 0 ? Infinity : S.funds / -net; };
-G.deptCost = (S, d) => ({ lab: 3, ward: 2.4, out: 2, stat: 1.8 })[d] * Math.pow(1.6, S.dept[d] - 1);
+G.deptCost = (S, d) => ({ lab: 3, ward: 2.4, out: 2, stat: 1.8 })[d] * Math.pow(1.6, S.dept[d] - 1) * G.local$(S);
 G.satCost = S => 5 * Math.pow(1.6, S.sats.length) * Math.pow(era(yr(S.t)), .5);
 G.upkeep = S => {
   const e = era(yr(S.t)), u = {
-    'Departments': Object.entries(S.dept).reduce((a, [d, l]) => a + ({ lab: .055, ward: .04, out: .026, stat: .024 })[d] * Math.pow(1.37, l - 1), 0) * Math.pow(e, .4),
+    'Departments': Object.entries(S.dept).reduce((a, [d, l]) => a + ({ lab: .055, ward: .04, out: .026, stat: .024 })[d] * Math.pow(1.37, l - 1), 0) * Math.pow(e, .4) * G.local$(S),
     'Scientists': S.people.reduce((a, id) => a + G.salary(S, G.person(S, id)), 0),
     'Satellite centres': S.sats.length * .05 * e,
     'Agreements': G.dealList(S).reduce((a, d) => a + G.deals[d.type].up, 0) * e,
@@ -183,7 +206,7 @@ G.maxFocus = S => Math.min(4, 1 + Math.floor(S.dept.ward / 3));
 G.rp = S => 4.2 * Math.pow(1.27, S.dept.lab - 1) * (.72 + .07 * G.city(S.hq).talent) * gmod(S, 'research') * mod(S, 'research') * G.levels[S.level].res * G.work(S);
 G.speed = (S, id) => { // category and people bonuses for one project
   const t = T[id]; let f = 1 + staff(S, t.cat) + (S.people.some(p => G.person(S, p).sig.includes(id)) ? .35 : 0);
-  f *= gmod(S, t.cat); f *= 1 + Math.min(.12, KK.reduce((a, k) => a + (K[k].cats.includes(t.cat) ? (deal(S, k, 'staff') ? .04 : 0) + (deal(S, k, 'joint') ? .05 : 0) : 0) + (t.by === k && deal(S, k, 'joint') ? .05 : 0), 0)); if (S.focus.some(c => t.ind?.[c] || t.fx?.[c] || t.inc?.[c])) f *= 1.2;
+  f *= gmod(S, t.cat); f *= G.isFund(t.cat) ? G.fundHere(S) : 1; f *= 1 + Math.min(.12, KK.reduce((a, k) => a + (K[k].cats.includes(t.cat) ? (deal(S, k, 'staff') ? .04 : 0) + (deal(S, k, 'joint') ? .05 : 0) : 0) + (t.by === k && deal(S, k, 'joint') ? .05 : 0), 0)); if (S.focus.some(c => t.ind?.[c] || t.fx?.[c] || t.inc?.[c])) f *= 1.2;
   return f;
 };
 G.cost = (S, id) => {
@@ -270,14 +293,15 @@ A.upgrade = (S, d) => { if (S.dept[d] >= 20) return 'Fully expanded.'; const e =
 A.reduce = (S, d) => { if (S.dept[d] <= 1) return 'Already at the minimum.'; S.dept[d]--; S.funds += G.deptCost(S, d) * .3; S.rep = Math.max(0, S.rep - 2); };
 A.sat = (S, city) => { if (S.hq === city || S.sats.includes(city)) return 'You are already there.'; if (S.sats.length >= 8) return 'Eight satellites are the most you can run.'; const e = pay(S, G.satCost(S)); if (e) return e; S.sats.push(city); note(S, 'me', `A satellite centre opens in ${G.city(city).n}.`); };
 A.focus = (S, c) => { if (S.focus.includes(c)) { S.focus = S.focus.filter(x => x !== c); return; } if (S.focus.length >= G.maxFocus(S)) return `You can focus on ${G.maxFocus(S)} patient ${G.maxFocus(S) > 1 ? 'groups' : 'group'} now. Expand the wards for more.`; S.focus.push(c); };
-A.trial = (S, d, c, g = 'std') => {
+A.trial = (S, d, c, g = 'std', at) => {
   if (!has(S, d) || !(T[d].ind || T[d].uni)) return 'You have not developed this drug.';
   if (S.appr[d + '|' + c]) return 'Already approved for these patients.';
   if (S.trials.some(x => x.d === d && x.c === c)) return 'This trial is already running.';
   if (S.trials.length >= G.maxTrials(S)) return 'All trial teams are busy. Expand the wards.';
   if (g === 'intl' && !S.sats.length && !G.canGlobal(S)) return 'A global trial needs a satellite, joint research or a care network.';
   if (S.funds < 0) return 'Pay your debts first.';
-  S.trials.push({ id: ++S.tid, d, c, g, ph: 1, en: 0, wait: 0, t0: S.t });
+  const site = at && G.sites(S).includes(at) ? at : S.hq;
+  S.trials.push({ id: ++S.tid, d, c, g, at: site, hold: T[d].uni ? 0 : G.review(S, site, g), ph: 1, en: 0, wait: 0, t0: S.t });
 };
 A.endTrial = (S, id) => { S.trials = S.trials.filter(x => x.id !== id); S.rep = Math.max(0, S.rep - 1); };
 G.candidates = S => { const y = yr(S.t); return [...G.people.filter(p => p.from <= y && y < p.to), ...S.fict.filter(p => !p.gone)].filter(p => !S.people.includes(p.id) && !S.last['no_' + p.id]); };
@@ -316,6 +340,8 @@ A.paper = (S, id, how) => {
 };
 G.FRESH = 60; // months during which a paper is news
 G.progCost = (S, r) => 1.6 * Math.pow(era(yr(S.t)), .9) * (1 + .35 * (S.prog?.[r]?.n || 0));
+G.govCost = S => .5 * Math.pow(era(yr(S.t)), .9) * G.local$(S);
+A.ministry = S => { if (S.t < (S.last.min || 0)) return 'The next meeting is not due yet.'; if (G.gov(S) >= 100) return 'Support cannot be higher.'; const e = pay(S, G.govCost(S)); if (e) return e; S.last.min = S.t + 24; S.gov = Math.min(100, G.gov(S) + 12); note(S, 'gov', `${S.name} trains doctors and nurses for the ministry.`); return { ok: 'Support of the authorities +12' }; };
 A.programme = (S, r) => { const p = S.prog?.[r]; if (p?.n >= 8) return 'This region has eight programmes, the maximum.'; if (p?.until > S.t) return 'The last programme is still being set up.'; const e = pay(S, G.progCost(S, r)); if (e) return e; (S.prog ??= {})[r] = { n: (p?.n || 0) + 1, until: S.t + 18 }; praise(S, 1.5); measure(S); note(S, 'me', `Early-diagnosis programme starts in ${R[r].n}.`); return { ok: 'More patients will be found in time' }; };
 G.grantOdds = S => {
   const g = S.grant; if (!g) return null;
@@ -348,6 +374,7 @@ G.apply = (S, e) => {
   for (const k in e.relc || {}) S.rel[k] = clamp(S.rel[k] + e.relc[k], -100, 100);
   for (const id in e.tech || {}) if (!has(S, id)) { const p = S.proj.find(p => p.id === id), a = e.tech[id] * G.cost(S, id); if (p) p.p += a; else S.last['p_' + id] = (S.last['p_' + id] || 0) + a; }
   if (e.mod) S.mods.push({ k: e.mod[0], f: e.mod[1], until: S.t + e.mod[2] });
+  if (e.gov) S.gov = clamp(G.gov(S) + e.gov, 0, 100);
   if (e.sign) A.sign(S, ...e.sign, true);
   if (e.comp) S.comp.push({ ...e.comp, until: S.t + 30 });
   if (e.wd) S.wd[e.wd[0]] = Math.max(S.t + 3, S.wd[e.wd[0]] + e.wd[1]);
@@ -411,6 +438,10 @@ const eventFor = S => {
       S.queue.push({ n: e.n, d: e.d, ch: e.ch.map(([t, x]) => [t, x.calm ? { ...x, cid: e.id } : x]), sci: e.id }); return;
     }
   }
+  if (S.t >= (S.nextGov ??= S.t + 14 + Math.floor(rnd(S) * 14)) && !S.queue.length) {
+    S.nextGov = S.t + 38 + Math.floor(rnd(S) * 30); const w = G.where(S.hq, y), ec = G.economy(S), l = G.localEvents.filter(e => y >= (e.from || 0) && (e.rich == null || (e.rich ? w.L > .6 : w.L < .45)) && (!e.bad || ec < .9) && (!e.good || ec > 1.05) && (!e.trial || S.trials.length) && !(S.last['lo_' + e.id] > S.t - 260)), must = l.filter(e => e.bad), e = must.length ? pick(S, must) : l.length ? pick(S, l) : null;
+    if (e) { S.last['lo_' + e.id] = S.t; const f = t => t.replace('{who}', w.agency === 'Ministry of Health' ? 'The Ministry of Health' : w.agency).replace('{land}', w.n); S.queue.push({ n: f(e.n), d: f(e.d), ch: e.ch, gov: 1, city: S.hq }); return; }
+  }
   if (S.t >= S.nextRival && !S.queue.length) {
     S.nextRival = S.t + 20 + Math.floor(rnd(S) * 22); const act = KK.filter(k => activeC(S, k)), k = pick(S, act), n = K[k].s, c = S.trials.length && rnd(S) < .7 ? pick(S, S.trials).c : S.focus[0] || 'BRE', cost = G.income(S) * 2.5;
     const want = ['care', 'joint', 'staff', 'data'].find(t => !deal(S, k, t) && S.rel[k] >= G.deals[t].min - 8);
@@ -436,19 +467,20 @@ G.step = S => {
   // research
   if (S.proj.length) { const r = G.rp(S) / S.proj.length; for (const p of [...S.proj]) { p.p += r * G.speed(S, p.id) * (S.proj.length > 1 ? 1.04 : 1); if (p.p >= G.cost(S, p.id)) { if (S.disc[p.id]) { learn(S, p.id); note(S, 'me', `Mastered: ${T[p.id].n}.`, p.id); } else discover(S, p.id, 'me'); } } }
   // trials
-  const cap = G.wardCap(S), busy = S.trials.filter(x => !x.wait).length; let spend = 0, en = 0;
+  const cap = G.wardCap(S), busy = S.trials.filter(x => !x.wait && !x.hold).length; let spend = 0, en = 0, rec = 0;
   for (const x of [...S.trials]) {
+    if (x.hold > 0) { x.hold--; x.rate = 0; continue; } // the authorities read the plan
     if (x.wait) { if (--x.wait) continue;
       const ok = rnd(S) < G.odds(S, x, x.ph); S.data += x.en / 1000 * .5;
       if (!ok) { S.trials = S.trials.filter(z => z !== x); S.rep = Math.max(0, S.rep - (x.g === 'lean' ? 1.5 : .5)); S.last['f_' + x.d + '|' + x.c] = S.t; note(S, 'fail', `${T[x.d].n} for ${x.c === '*' ? 'all cancers' : C[x.c].s}: phase ${'I'.repeat(x.ph)} ${x.ph === 1 ? 'stops because of toxicity' : 'shows too little benefit'}.`, x.d); if (T[x.d].uni) S.queue.push({ n: 'The universal therapy fails a trial', d: 'Some tumours escaped. The data show how, and the next version can start at once.', ch: [['Learn and try again', { data: .06 }]] }); continue; }
       if (x.ph === 3) { S.trials = S.trials.filter(z => z !== x); if (T[x.d].uni) { finish(S, 'win'); return; } approve(S, x.d + '|' + x.c, 'me'); continue; }
       x.ph++; x.en = 0; continue;
     }
-    const uni = T[x.d].uni, pool = uni ? cap * 2 : G.pool(S, x.c), g = G.designs[x.g];
-    const n = Math.min(cap / Math.max(1, busy) * (uni ? 2 : 1), pool) * g.speed; x.rate = n; x.en += n; en += n; spend += n * G.perPatient(S) * g.cost * (x.ph === 1 ? 1.6 : 1);
+    const uni = T[x.d].uni, pool = uni ? cap * 2 : G.pool(S, x.c), g = G.designs[x.g], w = G.siteFx(S, x);
+    const n = Math.min(cap / Math.max(1, busy) * (uni ? 2 : 1), pool * w.open) * g.speed; x.rate = n; x.en += n; en += n; rec += n * w.data; spend += n * G.perPatient(S) * w.price * g.cost * (x.ph === 1 ? 1.6 : 1);
     if (x.en >= G.need(x, x.ph)) x.wait = Math.max(2, 7 - Math.floor(S.dept.stat / 3));
   }
-  S.patients += en; S.data += (en * .8 + cap * 1.4) / 1000 * gmod(S, 'data') * (.85 + .04 * S.dept.stat);
+  S.patients += en; S.data += (rec * .8 + cap * 1.4) / 1000 * gmod(S, 'data') * (.85 + .04 * S.dept.stat);
   // money
   S.last.trial = spend; S.last.roy = 0;
   for (const key in S.appr) { const a = S.appr[key]; if (a.by === 'me' && S.t - a.t < 180) { const [d, c] = key.split('|'); S.last.roy += .12 * Math.pow(era(y), .9) * (.15 + G.eff(d, c)) * Math.sqrt(C[c].share * 12); } }
@@ -483,6 +515,8 @@ G.step = S => {
   }
   S.bub = S.bub.filter(b => b.until > S.t);
   if (rnd(S) < .2 && S.bub.length < 4) { const rs = RK.filter(r => rnd(S) < G.reach(S, r) * 2.5), r = rs.length ? pick(S, rs) : G.city(S.hq).r, k = pick(S, ['fund', 'data', 'idea']), ci = pick(S, G.cities.filter(c => c.r === r)); S.bub.push({ id: ++S.bid, k, city: ci.id, x: pick(S, G.bubbles[k]), until: S.t + 14 }); }
+  if (S.t % 12 === 0 && y >= 2022.9) { const w = LOC[S.hq].gdp, v = clamp(1.6 * Math.sqrt(w.slice(23).reduce((a, q, i) => a + (q / w[22 + i] - 1.02) ** 2, 0) / 50), .03, .14); S.eco = clamp(1 + ((S.eco ?? 1) - 1) * .55 + (rnd(S) + rnd(S) + rnd(S) - 1.5) * v * 2, .55, 1.3); }
+  if (S.gov != null) S.gov += (50 - S.gov) * .004;
   eventFor(S);
   const w = measure(S); S.saved += S.now.hdead - w.dead;
   for (const m of [10, 100, 500, 1e3, 5e3, 1e4, 2e4, 3e4, 4e4, 5e4, 75e3, 1e5]) if (S.saved >= m && !((S.mile || 0) >= m)) { S.mile = m; S.last.mile = m; note(S, 'life', `${G.num(m * 1000)} lives saved.`); }

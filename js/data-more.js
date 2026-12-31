@@ -98,4 +98,21 @@ G.events.push(...[
   ['wake', 2055, 5, 'An old tumour wakes', 'Thirty years after cure, a few patients relapse at the same time.', [['Call every survivor back', { f: -5, data: .1, rep: 4 }], ['Sequence the sleeping cells', { f: -3, tech: { dorm: .2 } }]]],
   ['last', 2063, 8, 'The last infusion ward', 'A large hospital closes its chemotherapy ward. Nobody needs it.', [['Turn ours into a prevention clinic', { f: -4, rep: 6 }], ['Keep it open for rare cases', { mod: ['enrol', 1.1, 24] }]]],
 ].map(e => ({ id: e[0], y: e[1], m: e[2], n: e[3], d: e[4], ch: e[5] })));
+
+/* ---------- the authorities and the economy around your centre ---------- */
+// rich: true only in high-income, false only in low-income countries · bad / good: weak or strong economy · {who} agency, {land} country. Scenes are typical, not real cases.
+G.localEvents = [
+  { id: 'basic', rich: true, n: 'Money for curiosity', d: 'Parliament in {land} opens a fund for fundamental research. It wants no promise of a cure.', ch: [['Study how cells work', { f: 6, mod: ['research', 1.1, 24], gov: 4 }], ['Ask for hospital beds instead', { f: 4, mod: ['enrol', 1.1, 24] }]] },
+  { id: 'price', rich: true, from: 1985, n: 'Who pays for new drugs?', d: 'Insurers in {land} pay only for treatments with a proven benefit.', ch: [['Open our results to them', { gov: 10, rep: 2, f: -2 }], ['Ask patients’ groups for help', { f: 2, gov: -8 }]] },
+  { id: 'animal', rich: true, from: 1970, n: 'New rules for laboratories', d: '{who} asks for stricter protection of patients and animals.', ch: [['Go further than the law', { gov: 12, rep: 3, mod: ['research', .95, 18] }], ['Do what is required', { f: -1 }]] },
+  { id: 'after', rich: false, trial: 1, from: 1964, n: 'What happens after the trial?', d: 'An ethics board in {land} asks if patients keep the drug when the study ends.', ch: [['Yes, free for as long as it helps', { gov: 15, rep: 5, mod: ['cost', 1.12, 36] }], ['Only until the study closes', { gov: -15, rep: -4 }]] },
+  { id: 'afford', rich: false, n: 'The ministry asks for help', d: 'Most families in {land} cannot pay for treatment.', ch: [['Treat them at cost', { f: -5, gov: 16, rep: 3, mod: ['care', 1.2, 36] }], ['Train local doctors', { f: -3, gov: 10 }], ['We cannot afford it', { gov: -10 }]] },
+  { id: 'land', rich: false, n: 'Land for a hospital', d: 'The government of {land} offers a building if you treat everyone who comes.', ch: [['Accept', { mod: ['enrol', 1.25, 48], gov: 10, f: -3 }], ['Stay small', { gov: -4 }]] },
+  { id: 'customs', rich: false, n: 'Medicines stuck at the border', d: 'Your shipment waits for an import licence.', ch: [['Work with customs to fix the rules', { f: -2, gov: 8 }], ['Buy from local makers', { mod: ['trial', .95, 12], gov: 5 }], ['Wait', { mod: ['enrol', .85, 9] }]] },
+  { id: 'crash', bad: 1, n: 'Hard times in {land}', d: 'The economy shrinks. Donors hold back and public money is cut.', ch: [['Keep every patient in care', { f: -4, gov: 12, rep: 4 }], ['Cut costs for a year', { mod: ['enrol', .85, 12], f: 2 }]] },
+  { id: 'growth', good: 1, n: 'Good years in {land}', d: 'The economy grows fast and the budget has room for science.', ch: [['Ask for a research budget', { f: 6, gov: 3 }], ['Ask for cancer care for all', { mod: ['care', 1.25, 48], gov: 8 }]] },
+  { id: 'inspect', trial: 1, from: 1963, n: 'Inspectors at the door', d: '{who} wants to see the files of your trials.', ch: [['Open every file', { gov: 10, f: -1 }], ['Ask for more time', { gov: -10 }]] },
+  { id: 'minister', n: 'A new health minister', d: 'The minister in {land} wants to hear your plan.', ch: [['Show what patients gain', { gov: 10 }], ['Show what the country can earn', { f: 5, gov: 3 }], ['Send a letter', { gov: -5 }]] },
+  { id: 'registry', from: 1960, n: 'Count every patient', d: '{who} plans a national cancer registry.', ch: [['Build it together', { f: -2, data: .06, gov: 10 }], ['Offer advice', { gov: 3 }]] },
+];
 }

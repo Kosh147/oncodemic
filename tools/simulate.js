@@ -1,5 +1,5 @@
 // Balance check: node tools/simulate.js [runs]. Prints the historical survival curve, then bot results.
-for (const f of ['data-world', 'data-tech', 'data-people', 'data-events', 'data-more', 'data-future', 'data-scifi', 'data-patients', 'data-papers', 'engine']) require('../js/' + f + '.js');
+for (const f of ['data-world', 'data-tech', 'data-people', 'data-events', 'data-more', 'data-future', 'data-scifi', 'data-patients', 'data-papers', 'data-local', 'engine']) require('../js/' + f + '.js');
 const G = globalThis.G, T = G.tech, runs = +process.argv[2] || 6, A = G.act;
 console.log('Historical model, 5-year survival %   (k = scaling)');
 for (const c in G.cancers) console.log(G.cancers[c].s.padEnd(13), [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2025, 2045, 2070].map(y => String(Math.round(G.history((y - 1950) * 12).surv[c] * 100)).padStart(4)).join(''), ' k', G.kc[c].toFixed(2));
@@ -27,7 +27,7 @@ function play(S, skill) {
   }
   if (S.funds > Math.max(1.5, 5 * out) && S.last.inc > S.last.out * 1.02 && S.trials.length < G.maxTrials(S)) {
     const o = []; for (const d in S.know) for (const c in T[d].ind || {}) if (!S.appr[d + '|' + c] && !S.trials.some(x => x.d === d && x.c === c) && S.wi[d + '|' + c] - S.t > 30) o.push([d, c, G.signal(S, d, c) + G.eff(d, c)]);
-    o.sort((a, b) => b[2] - a[2]); if (o[0] && o[0][2] >= 1) A.trial(S, o[0][0], o[0][1], 'std');
+    o.sort((a, b) => b[2] - a[2]); if (o[0] && o[0][2] >= 1) A.trial(S, o[0][0], o[0][1], 'std', skill === 1 ? G.sites(S).slice().sort((a, b) => G.where(a, G.yr(S.t)).price - G.where(b, G.yr(S.t)).price)[0] : S.hq);
     if (S.know.UNI) A.trial(S, 'UNI', '*', 'std');
   }
   const net = (S.last.inc || 0) - (S.last.out || 0);
